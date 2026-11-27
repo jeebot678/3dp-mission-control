@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jobs - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/jobs.css">
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Jobs</h2>
+        <div class="action-buttons">
+          <button id="jobs-new" class="btn btn-primary" style="display:none;">+ New Job</button>
+          <button id="jobs-edit-picker" class="btn btn-secondary" style="display:none;">Edit Job</button>
+        </div>
+      </div>
+
+      <div class="jobs-grid" id="jobs-list"></div>
+
+      <div class="empty-state" id="jobs-empty" style="display:none;">
+        <div class="empty-icon">📋</div>
+        <h3>No jobs available</h3>
+        <p id="jobs-empty-text">Check back soon — new design briefs are posted here.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Detail modal: opened on card click. Renders the full brief +
+       role-appropriate actions (claim for collab; edit/delete for root). -->
+  <div id="job-detail-overlay" class="job-modal-overlay" style="display:none;">
+    <div class="job-modal">
+      <button class="job-modal-close" id="job-detail-close" aria-label="Close">&times;</button>
+      <div id="job-detail-body"></div>
+      <div class="job-modal-actions" id="job-detail-actions"></div>
+    </div>
+  </div>
+
+  <!-- Edit/Create modal: root only. Single form reused for both flows; the
+       presence of `editingId` decides POST vs PATCH on submit. -->
+  <div id="job-edit-overlay" class="job-modal-overlay" style="display:none;">
+    <div class="job-modal">
+      <button class="job-modal-close" id="job-edit-close" aria-label="Close">&times;</button>
+      <h3 id="job-edit-title">New Job</h3>
+      <form id="job-edit-form" class="job-edit-form">
+        <label>
+          <span>Title</span>
+          <input type="text" name="title" required maxlength="120" placeholder="e.g. Stylized Pyro flamethrower replica" />
+        </label>
+        <label>
+          <span>Description / direction</span>
+          <textarea name="description" rows="6" placeholder="Design direction, constraints, deliverable format..."></textarea>
+        </label>
+        <div class="job-edit-thumb-row">
+          <span class="job-edit-thumb-label">Thumbnail</span>
+          <div class="job-edit-thumb-preview-wrap">
+            <img id="job-edit-thumb-preview" class="job-edit-thumb-preview" alt="" style="display:none;">
+            <div id="job-edit-thumb-placeholder" class="job-edit-thumb-placeholder">No image</div>
+          </div>
+          <div class="job-edit-thumb-controls">
+            <input type="file" id="job-edit-thumb-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            <button type="button" class="btn btn-secondary" id="job-edit-thumb-pick">Choose image…</button>
+            <button type="button" class="btn btn-secondary" id="job-edit-thumb-clear" style="display:none;">Remove</button>
+          </div>
+        </div>
+        <div class="job-edit-sources">
+          <span class="job-edit-thumb-label">Sources</span>
+          <div id="job-edit-sources-container"></div>
+          <p class="job-edit-hint">Paste a URL — a new field appears as you type so you can keep adding sources.</p>
+        </div>
+        <div class="job-edit-attachments">
+          <span class="job-edit-thumb-label">Attachments</span>
+          <div id="job-edit-attachments-list"></div>
+          <input type="file" id="job-edit-attach-input" multiple hidden />
+          <button type="button" class="btn btn-secondary" id="job-edit-attach-pick">+ Add files</button>
+          <p class="job-edit-hint">Up to 50 MB per file. 3D files, PDFs, images — anything the designer needs.</p>
+        </div>
+        <div class="job-edit-row">
+          <label>
+            <span>Length (in)</span>
+            <input type="number" name="lengthIn" min="0" step="0.1" placeholder="e.g. 4.5" />
+          </label>
+          <label>
+            <span>Width (in)</span>
+            <input type="number" name="widthIn" min="0" step="0.1" placeholder="e.g. 3" />
+          </label>
+          <label>
+            <span>Height (in)</span>
+            <input type="number" name="heightIn" min="0" step="0.1" placeholder="e.g. 1.5" />
+          </label>
+        </div>
+        <div class="job-edit-row job-edit-row-2">
+          <label>
+            <span>Price min ($)</span>
+            <input type="number" name="priceMin" min="0" step="0.01" placeholder="e.g. 25" />
+          </label>
+          <label>
+            <span>Price max ($)</span>
+            <input type="number" name="priceMax" min="0" step="0.01" placeholder="e.g. 60" />
+          </label>
+        </div>
+        <div class="job-edit-stars-row">
+          <span class="job-edit-thumb-label">Estimated popularity</span>
+          <div class="job-edit-stars" id="job-edit-stars" role="radiogroup" aria-label="Popularity rating"></div>
+        </div>
+        <div class="job-edit-stars-row">
+          <span class="job-edit-thumb-label">Difficulty</span>
+          <div class="job-edit-difficulty" id="job-edit-difficulty" role="radiogroup" aria-label="Difficulty rating"></div>
+        </div>
+        <div class="job-modal-actions">
+          <button type="button" class="btn btn-secondary" id="job-edit-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="job-edit-save">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit-picker modal: lists every job so root can jump straight to edit
+       without hunting through the grid. Admin-only; click a row to open the
+       same edit modal that the per-card Edit button uses. -->
+  <div id="job-picker-overlay" class="job-modal-overlay" style="display:none;">
+    <div class="job-modal job-picker-modal">
+      <button class="job-modal-close" id="job-picker-close" aria-label="Close">&times;</button>
+      <h3 class="job-picker-title">Pick a job to edit</h3>
+      <div id="job-picker-list" class="job-picker-list"></div>
+      <p class="job-edit-hint" id="job-picker-empty" style="display:none;">No jobs yet. Click "+ New Job" to post one.</p>
+    </div>
+  </div>
+
+  <!-- Contract modal: opened in place of an immediate claim. Designer reads
+       the full royalty agreement here, then signs inline at the bottom.
+       The signing block (name input + ack checkbox + Sign & Accept) stays
+       locked until the contract body has been scrolled to the bottom; this
+       guarantees the designer at least scrolled past the full text before
+       they can sign. Body markup is rendered by jobs.js from the template
+       returned by /api/contract-template. -->
+  <div id="contract-overlay" class="job-modal-overlay" style="display:none;">
+    <div class="job-modal contract-modal">
+      <button class="job-modal-close" id="contract-close" aria-label="Close">&times;</button>
+      <div class="contract-eyebrow">Royalty Agreement</div>
+      <h3 class="contract-title" id="contract-modal-title">Designer Royalty Agreement</h3>
+      <div class="contract-subtitle" id="contract-modal-subtitle"></div>
+      <div class="contract-scroll" id="contract-modal-body"></div>
+      <div class="contract-sign-block" id="contract-sign-block" data-locked="true">
+        <div class="contract-sign-hint" id="contract-sign-hint">Scroll to the bottom of the agreement to sign.</div>
+        <label class="signature-name-label">
+          <span>Full legal name</span>
+          <input type="text" id="signature-name" autocomplete="name" placeholder="e.g. Jane Q. Designer" disabled />
+        </label>
+        <label class="signature-ack">
+          <input type="checkbox" id="signature-ack-check" disabled />
+          <span>I have read and agree to the terms of this agreement.</span>
+        </label>
+        <div class="signature-error" id="signature-error" style="display:none;"></div>
+      </div>
+      <div class="contract-footer">
+        <a href="#" class="contract-pdf-link" id="contract-view-pdf-pre">📄 View formal PDF</a>
+        <div class="contract-footer-actions">
+          <button type="button" class="btn btn-secondary" id="contract-cancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="contract-proceed" disabled>Sign &amp; Accept</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/jobs.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof initJobsPage === 'function') initJobsPage();
+    });
+  </script>
+</body>
+</html>

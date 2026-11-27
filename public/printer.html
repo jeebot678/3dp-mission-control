@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Printer - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <!-- Action Bar -->
+      <div class="action-bar">
+        <h2 class="page-title" id="page-title">Printer</h2>
+        <div class="action-buttons">
+          <a href="/" class="btn">← Dashboard</a>
+        </div>
+      </div>
+
+      <!-- Wide live-status panel (replaces the narrow card layout) -->
+      <section class="printer-panel" id="printer-panel">
+        <div class="printer-detail-loading">Loading printer…</div>
+      </section>
+
+      <!-- Manual print workflow: upload → parse → map filaments → start -->
+      <section class="print-panel">
+        <div class="print-panel-head">
+          <span class="print-panel-title">Manual Print</span>
+          <span class="print-panel-subtitle">Drop a sliced <code>.gcode.3mf</code> to load plate data — nothing starts until you hit <strong>Start Print</strong>.</span>
+        </div>
+        <div class="print-panel-grid">
+          <!-- LEFT: drop zone + uploaded-file summary -->
+          <div class="print-panel-col print-panel-upload">
+            <div id="upload-zone" class="upload-zone">
+              <svg class="upload-icon" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <p class="upload-zone-primary">Drop a <code>.gcode.3mf</code> here</p>
+              <p class="upload-zone-secondary">or click to browse</p>
+              <input type="file" id="upload-input" accept=".3mf,.gcode" style="display:none">
+            </div>
+            <div id="upload-file-info" class="upload-file-info" style="display:none"></div>
+            <div id="upload-status" class="upload-status" style="display:none"></div>
+          </div>
+
+          <!-- RIGHT: plate picker + filament→AMS mapping + options + start button -->
+          <div class="print-panel-col print-panel-configure" id="print-panel-configure">
+            <div class="configure-empty">Drop a file to pick a plate and map filaments.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/send-to-printer.js"></script>
+  <script src="/printer.js"></script>
+</body>
+</html>

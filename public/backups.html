@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Backups - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .backup-stream {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 18px 20px 20px;
+      margin-bottom: 22px;
+    }
+    .backup-stream > header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .backup-stream > header .titles h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      margin: 0 0 2px;
+      letter-spacing: 0.02em;
+    }
+    .backup-stream > header .titles .last-faint {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      font-weight: 400;
+    }
+    .backup-stream > header .stream-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .current-run {
+      background: rgba(122,168,255,0.08);
+      border: 1px solid rgba(122,168,255,0.3);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .current-run.active { display: block; }
+    .current-run .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .current-run .title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #cdddff;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .progress-track {
+      background: rgba(255,255,255,0.08);
+      border-radius: 99px;
+      height: 6px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      background: linear-gradient(90deg, #7aa8ff, #b89cff);
+      height: 100%;
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+    .current-run .meta {
+      display: flex;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.7);
+    }
+
+    .runs-wrapper {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .runs-table { width: 100%; border-collapse: collapse; }
+    .runs-table th, .runs-table td {
+      padding: 9px 12px;
+      text-align: left;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .runs-table th {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255,255,255,0.5);
+      font-weight: 600;
+    }
+    .runs-table td.dim { color: rgba(255,255,255,0.5); }
+    .runs-table tr:last-child td { border-bottom: none; }
+    .runs-table .actions { text-align: right; }
+    .runs-table .actions button {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .runs-table .actions button:hover { background: rgba(255,255,255,0.12); }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .pill-success { background: rgba(120,220,160,0.15); color: #78dca0; }
+    .pill-running { background: rgba(122,168,255,0.18); color: #7aa8ff; }
+    .pill-failed  { background: rgba(255,138,138,0.15); color: #ff8a8a; }
+    .pill-failed[title] { cursor: help; }
+    .pill-noop    { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6); }
+
+    .subsection-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 14px 0 6px;
+    }
+    .subsection-header h4 {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: rgba(255,255,255,0.5);
+      margin: 0;
+      font-weight: 600;
+    }
+    .subsection-header .hint { font-size: 11px; color: rgba(255,255,255,0.45); }
+
+    .empty-row { color: rgba(255,255,255,0.5); font-size: 12px; padding: 14px 12px; text-align: center; }
+
+    .btn-run-now {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-run-now:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+    .btn-run-now:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-schedule {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.14);
+      color: rgba(255,255,255,0.75);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-schedule:hover { background: rgba(255,255,255,0.06); color: #fff; }
+
+    /* Schedule modal */
+    .schedule-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(2px);
+      z-index: 750;
+      display: none;
+      align-items: center; justify-content: center;
+    }
+    .schedule-overlay.open { display: flex; }
+    .schedule-modal {
+      background: #0c0c10;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      width: min(540px, calc(100vw - 48px));
+      display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    }
+    .schedule-modal header {
+      padding: 16px 20px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .schedule-modal header h4 {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.85);
+    }
+    .schedule-modal header .close-x {
+      background: transparent;
+      border: none;
+      color: rgba(255,255,255,0.5);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .schedule-modal header .close-x:hover { color: #fff; }
+    .schedule-body {
+      padding: 18px 20px 4px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .schedule-body .field {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .schedule-body .field > label.title {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.5);
+      font-weight: 600;
+    }
+    .schedule-body .field .hint {
+      font-size: 11px;
+      color: rgba(255,255,255,0.45);
+    }
+    .day-row {
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .day-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 46px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.7);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .day-pill input { display: none; }
+    .day-pill.checked {
+      background: rgba(122,168,255,0.18);
+      border-color: rgba(122,168,255,0.5);
+      color: #cdddff;
+    }
+    .day-pill:hover { background: rgba(255,255,255,0.08); }
+    .preset-row {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px;
+    }
+    .preset-pill {
+      background: transparent;
+      border: 1px dashed rgba(255,255,255,0.18);
+      color: rgba(255,255,255,0.6);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .preset-pill:hover {
+      background: rgba(255,255,255,0.05);
+      color: #fff;
+      border-color: rgba(255,255,255,0.3);
+    }
+    .schedule-time {
+      width: 150px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .schedule-time::-webkit-calendar-picker-indicator {
+      filter: invert(1) opacity(0.6);
+      cursor: pointer;
+    }
+    .schedule-preview {
+      background: rgba(122,168,255,0.06);
+      border: 1px solid rgba(122,168,255,0.18);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: rgba(205,221,255,0.9);
+    }
+    .schedule-preview .preview-summary { font-weight: 600; }
+    .schedule-preview .preview-next { display: block; margin-top: 4px; color: rgba(255,255,255,0.6); font-weight: 500; }
+    .schedule-error {
+      color: #ff8a8a;
+      font-size: 12px;
+      min-height: 16px;
+    }
+    .schedule-modal footer {
+      padding: 12px 20px 16px;
+      display: flex; justify-content: flex-end; gap: 10px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      margin-top: 6px;
+    }
+    .schedule-modal footer button {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 7px;
+      padding: 7px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .schedule-modal footer button.primary {
+      background: #7aa8ff;
+      border-color: #7aa8ff;
+      color: #08111f;
+    }
+    .schedule-modal footer button.primary:disabled {
+      background: rgba(122,168,255,0.3);
+      border-color: rgba(122,168,255,0.3);
+      color: rgba(8,17,31,0.5);
+      cursor: not-allowed;
+    }
+    .schedule-modal footer button:hover:not(:disabled) { filter: brightness(1.1); }
+
+    /* Log modal */
+    .log-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(2px);
+      z-index: 700;
+      display: none;
+      align-items: center; justify-content: center;
+    }
+    .log-overlay.open { display: flex; }
+    .log-modal {
+      background: #0c0c10;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      width: min(900px, calc(100vw - 48px));
+      max-height: calc(100vh - 80px);
+      display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    }
+    .log-modal header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .log-modal header h4 {
+      margin: 0; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase;
+      color: rgba(255,255,255,0.8);
+    }
+    .log-modal pre {
+      margin: 0;
+      flex: 1;
+      overflow: auto;
+      padding: 14px 18px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: rgba(255,255,255,0.85);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-modal .close {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Backups</h2>
+      </div>
+
+      <!-- IMAGES panel (restore from existing snapshots) -->
+      <section class="backup-stream" data-stream="images">
+        <header>
+          <div class="titles">
+            <h3>Images</h3>
+          </div>
+        </header>
+
+        <div class="subsection-header">
+          <h4>Volume Snapshots</h4>
+          <span class="hint" data-images-volume-hint></span>
+        </div>
+        <div class="runs-wrapper">
+          <table class="runs-table">
+            <thead><tr>
+              <th>File</th><th>Size</th><th>Date</th><th></th>
+            </tr></thead>
+            <tbody data-images-volume-body>
+              <tr><td colspan="4" class="empty-row">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="subsection-header">
+          <h4>Database Snapshots</h4>
+          <span class="hint" data-images-db-hint></span>
+        </div>
+        <div class="runs-wrapper">
+          <table class="runs-table">
+            <thead><tr>
+              <th>File</th><th>Size</th><th>Date</th><th></th>
+            </tr></thead>
+            <tbody data-images-db-body>
+              <tr><td colspan="4" class="empty-row">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VOLUME stream -->
+      <section class="backup-stream" data-stream="volume">
+        <header>
+          <div class="titles">
+            <h3>Volume</h3>
+            <div class="last-faint" data-last-faint></div>
+          </div>
+          <div class="stream-actions">
+            <button class="btn-schedule" data-schedule>Schedule</button>
+            <button class="btn-run-now" data-run-now>Run Now</button>
+          </div>
+        </header>
+
+        <div class="current-run" data-current-run>
+          <div class="top">
+            <div class="title" data-current-title>Backup in progress</div>
+            <div data-current-pct style="font-size:13px; color:#cdddff; font-weight:600;">0%</div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" data-current-bar></div></div>
+          <div class="meta">
+            <span data-current-phase>phase: —</span>
+            <span data-current-elapsed>elapsed: —</span>
+            <span data-current-id style="margin-left:auto; opacity:0.5;"></span>
+          </div>
+        </div>
+
+        <div class="subsection-header">
+          <h4>Recent Runs</h4>
+          <span class="hint" data-runs-hint></span>
+        </div>
+        <div class="runs-wrapper">
+          <table class="runs-table">
+            <thead><tr>
+              <th>Started</th><th>Status</th><th>Trigger</th><th>File</th><th>Size</th><th>Duration</th><th></th>
+            </tr></thead>
+            <tbody data-runs-body><tr><td colspan="7" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- DB stream -->
+      <section class="backup-stream" data-stream="db">
+        <header>
+          <div class="titles">
+            <h3>Database</h3>
+            <div class="last-faint" data-last-faint></div>
+          </div>
+          <div class="stream-actions">
+            <button class="btn-schedule" data-schedule>Schedule</button>
+            <button class="btn-run-now" data-run-now>Run Now</button>
+          </div>
+        </header>
+
+        <div class="current-run" data-current-run>
+          <div class="top">
+            <div class="title" data-current-title>Backup in progress</div>
+            <div data-current-pct style="font-size:13px; color:#cdddff; font-weight:600;">0%</div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" data-current-bar></div></div>
+          <div class="meta">
+            <span data-current-phase>phase: —</span>
+            <span data-current-elapsed>elapsed: —</span>
+            <span data-current-id style="margin-left:auto; opacity:0.5;"></span>
+          </div>
+        </div>
+
+        <div class="subsection-header">
+          <h4>Recent Runs</h4>
+          <span class="hint" data-runs-hint></span>
+        </div>
+        <div class="runs-wrapper">
+          <table class="runs-table">
+            <thead><tr>
+              <th>Started</th><th>Status</th><th>Trigger</th><th>File</th><th>Size</th><th>Duration</th><th></th>
+            </tr></thead>
+            <tbody data-runs-body><tr><td colspan="7" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- GITHUB stream -->
+      <section class="backup-stream" data-stream="github">
+        <header>
+          <div class="titles">
+            <h3>GitHub</h3>
+            <div class="last-faint" data-last-faint></div>
+          </div>
+          <div class="stream-actions">
+            <button class="btn-schedule" data-schedule>Schedule</button>
+            <button class="btn-run-now" data-run-now>Run Now</button>
+          </div>
+        </header>
+
+        <div class="current-run" data-current-run>
+          <div class="top">
+            <div class="title" data-current-title>Push in progress</div>
+            <div data-current-pct style="font-size:13px; color:#cdddff; font-weight:600;">…</div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" data-current-bar style="width:100%; opacity:0.4;"></div></div>
+          <div class="meta">
+            <span data-current-phase>phase: —</span>
+            <span data-current-elapsed>elapsed: —</span>
+            <span data-current-id style="margin-left:auto; opacity:0.5;"></span>
+          </div>
+        </div>
+
+        <div class="subsection-header">
+          <h4>Recent Pushes</h4>
+          <span class="hint" data-runs-hint></span>
+        </div>
+        <div class="runs-wrapper">
+          <table class="runs-table">
+            <thead><tr>
+              <th>Started</th><th>Status</th><th>Trigger</th><th>Files</th><th>Duration</th><th></th>
+            </tr></thead>
+            <tbody data-runs-body><tr><td colspan="6" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="log-overlay" id="log-overlay">
+    <div class="log-modal">
+      <header>
+        <h4 id="log-title">Run log</h4>
+        <button type="button" class="close" id="log-close">Close</button>
+      </header>
+      <pre id="log-pre">Loading…</pre>
+    </div>
+  </div>
+
+  <!-- One schedule modal for all streams; populated dynamically when opened. -->
+  <div class="schedule-overlay" id="schedule-overlay">
+    <div class="schedule-modal">
+      <header>
+        <h4 id="schedule-title">Schedule</h4>
+        <button type="button" class="close-x" id="schedule-close" aria-label="Close">×</button>
+      </header>
+      <div class="schedule-body">
+        <div class="field">
+          <label class="title">Days</label>
+          <div class="day-row" id="schedule-days">
+            <label class="day-pill" data-day="0"><input type="checkbox"><span>Sun</span></label>
+            <label class="day-pill" data-day="1"><input type="checkbox"><span>Mon</span></label>
+            <label class="day-pill" data-day="2"><input type="checkbox"><span>Tue</span></label>
+            <label class="day-pill" data-day="3"><input type="checkbox"><span>Wed</span></label>
+            <label class="day-pill" data-day="4"><input type="checkbox"><span>Thu</span></label>
+            <label class="day-pill" data-day="5"><input type="checkbox"><span>Fri</span></label>
+            <label class="day-pill" data-day="6"><input type="checkbox"><span>Sat</span></label>
+          </div>
+          <div class="preset-row">
+            <button type="button" class="preset-pill" data-preset="daily">Daily</button>
+            <button type="button" class="preset-pill" data-preset="weekdays">Weekdays</button>
+            <button type="button" class="preset-pill" data-preset="weekends">Weekends</button>
+            <button type="button" class="preset-pill" data-preset="clear">Clear</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="title" for="schedule-time">Time</label>
+          <input type="time" id="schedule-time" class="schedule-time" value="03:00" />
+          <span class="hint">Local time on the server (mac's clock).</span>
+        </div>
+
+        <div class="field" id="schedule-retain-field">
+          <label class="title" for="schedule-retain">Backups to keep</label>
+          <input type="number" id="schedule-retain" class="schedule-time" min="1" max="50" step="1" value="6" />
+          <span class="hint" id="schedule-retain-hint">Drive slot pool size. Increasing creates new placeholders; decreasing deletes the oldest backups.</span>
+        </div>
+
+        <div class="schedule-preview" id="schedule-preview-box">
+          <span class="preview-summary" id="schedule-preview-summary">—</span>
+          <span class="preview-next" id="schedule-preview-next">—</span>
+        </div>
+
+        <div class="schedule-error" id="schedule-error"></div>
+      </div>
+      <footer>
+        <button type="button" id="schedule-cancel">Cancel</button>
+        <button type="button" id="schedule-save" class="primary">Save</button>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/backups.js" defer></script>
+</body>
+</html>

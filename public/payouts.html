@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payouts - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    /* Shared filter bar + common table styles. */
+    .filter-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
+    .filter-bar label { font-size: 12px; color: rgba(255,255,255,0.6); display: flex; flex-direction: column; gap: 4px; }
+    .filter-bar input { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+    .quick-ranges { display: flex; gap: 6px; }
+    .quick-range { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 5px 10px; font-size: 12px; color: rgba(255,255,255,0.8); cursor: pointer; font-family: inherit; }
+    .quick-range:hover { background: rgba(255,255,255,0.08); }
+    .quick-range.is-active { background: rgba(122,168,255,0.15); border-color: #7aa8ff; color: #b0ccff; }
+
+    .panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; margin-top: 14px; }
+    .panel h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.6); }
+    .muted { color: rgba(255,255,255,0.4); font-size: 12px; }
+    .scroll-y { max-height: 440px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }
+
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl th, .tbl td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .tbl th { font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.5); position: sticky; top: 0; background: #141414; z-index: 3; }
+    .tbl tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .tbl .col-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pill-etsy    { background: rgba(255,140,50,0.15);  color: #ff9a4a; }
+    .pill-ebay    { background: rgba(60,150,255,0.15);  color: #5ab0ff; }
+    .pill-medusa  { background: rgba(170,120,255,0.15); color: #c29bff; }
+    .pill-tiktok  { background: rgba(0,230,210,0.15);   color: #5fe5d0; }
+    .role-pill    { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.7); margin-right: 4px; }
+    .role-root      { background: rgba(255,170,0,0.15);   color: #ffbf3a; }
+    .role-cofounder { background: rgba(122,168,255,0.15); color: #95baff; }
+    .role-collab    { background: rgba(170,120,255,0.15); color: #c29bff; }
+    .role-builder   { background: rgba(0,230,210,0.15);   color: #5fe5d0; }
+
+    /* Shared hero summary — used by both admin + personal views. */
+    .po-hero { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 22px 26px; margin-top: 16px; }
+    .po-eyebrow { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.4); margin-bottom: 6px; }
+    .po-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .po-sub { font-size: 13px; color: rgba(255,255,255,0.6); }
+    .po-total { font-size: 42px; font-weight: 800; color: #6ddb8f; font-variant-numeric: tabular-nums; line-height: 1; margin: 6px 0 8px; }
+    .po-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; }
+    .po-stat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; }
+    .po-stat .label { font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+    .po-stat .value { font-size: 20px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+
+    /* Personal view — source cards. */
+    .pp-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+    .pp-source { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; }
+    .pp-source .src-label { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 6px; }
+    .pp-source .src-value { font-size: 26px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+    .pp-source .src-value.zero { color: rgba(255,255,255,0.35); }
+    .pp-source .src-detail { font-size: 12px; color: rgba(255,255,255,0.55); margin-top: 6px; }
+    .pp-source .src-note { font-size: 11px; color: rgba(255,200,120,0.7); margin-top: 8px; font-style: italic; line-height: 1.4; }
+
+    /* Admin view — per-user cards. */
+    .admin-user-list { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+    .admin-user-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 14px 18px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .admin-user-card.is-zero { opacity: 0.6; }
+    .admin-user-card.is-expanded { background: rgba(255,255,255,0.06); border-color: rgba(122,168,255,0.3); }
+    .admin-user-card .row-top {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr 1fr 1.1fr 110px auto;
+      gap: 16px;
+      align-items: center;
+      cursor: pointer;
+    }
+    .admin-user-card .name { font-size: 15px; font-weight: 700; }
+    .admin-user-card .name .roles { margin-left: 8px; }
+    .admin-user-card .cell-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: rgba(255,255,255,0.4); margin-bottom: 2px; }
+    .admin-user-card .cell-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; }
+    .admin-user-card .cell-val.owed { color: #6ddb8f; font-size: 20px; }
+    .admin-user-card .sources-inline { font-size: 11px; color: rgba(255,255,255,0.6); }
+    .admin-user-card .sources-inline .src { margin-right: 10px; font-variant-numeric: tabular-nums; }
+    .admin-user-card .expand-caret {
+      width: 24px; height: 24px; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.5);
+      transition: transform 0.15s;
+    }
+    .admin-user-card.is-expanded .expand-caret { transform: rotate(90deg); color: #b0ccff; }
+    .admin-user-card .detail-body { display: none; padding-top: 14px; margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .admin-user-card.is-expanded .detail-body { display: block; }
+    .detail-section { margin-top: 12px; }
+    .detail-section:first-child { margin-top: 0; }
+    .detail-section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.5); margin-bottom: 6px; }
+    .src-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(255,255,255,0.02); border-radius: 6px; margin-bottom: 4px; font-size: 12px; }
+    .src-row .src-note-text { color: rgba(255,200,120,0.65); font-style: italic; font-size: 11px; flex: 1; margin: 0 10px; }
+
+    /* Pay button + Venmo accounting cells. Pay button is bright green to read
+       as "this performs a money action"; Venmo connection banner is subtle. */
+    .pay-btn {
+      background: #2ec06b; color: #0a1d12; border: none; border-radius: 6px;
+      padding: 6px 12px; font-size: 12px; font-weight: 700; font-family: inherit;
+      cursor: pointer; text-transform: uppercase; letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .pay-btn:hover { background: #4cd485; }
+    .pay-btn:disabled { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.35); cursor: not-allowed; }
+    .pay-btn-reason { font-size: 10px; color: rgba(255,170,120,0.7); margin-top: 4px; }
+    .venmo-banner {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px 14px; margin-top: 14px; border-radius: 8px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+    }
+    .venmo-banner.is-disconnected { background: rgba(255,170,120,0.06); border-color: rgba(255,170,120,0.25); }
+    .venmo-dot { width: 8px; height: 8px; border-radius: 50%; background: #6ddb8f; display: inline-block; margin-right: 8px; }
+    .venmo-banner.is-disconnected .venmo-dot { background: #ffaa66; }
+
+    /* Pay modal (same look as permissions modal). */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 500; display: none; align-items: center; justify-content: center; }
+    .modal-dialog { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 24px; width: 460px; max-width: calc(100vw - 48px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .modal-sub { font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 16px; }
+    .modal-field { margin-bottom: 12px; }
+    .modal-field label { display: block; font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 4px; }
+    .modal-field input[type="text"], .modal-field input[type="number"] { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 14px; font-family: inherit; outline: none; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+    .modal-field input:focus { border-color: #7aa8ff; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .modal-error { color: #ff8a8a; font-size: 12px; min-height: 16px; margin-top: 8px; white-space: pre-wrap; }
+    .btn-primary { background: #2ec06b; color: #0a1d12; border: none; border-radius: 6px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .btn-primary:hover { background: #4cd485; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Payouts</h2>
+      </div>
+
+      <!-- Shared time filter. Both admin and personal views read from it. -->
+      <div class="filter-bar" id="filter-bar" style="display:none;">
+        <div class="quick-ranges" id="quick-ranges">
+          <button class="quick-range" data-days="7">7d</button>
+          <button class="quick-range" data-days="30">30d</button>
+          <button class="quick-range" data-days="90">90d</button>
+          <button class="quick-range" data-days="365">1y</button>
+          <button class="quick-range is-active" data-days="0">All</button>
+        </div>
+        <label>From<input type="date" id="filter-from"></label>
+        <label>To<input type="date" id="filter-to"></label>
+      </div>
+
+      <div id="payouts-view"></div>
+    </div>
+  </main>
+
+  <!-- Pay modal — root-only. Co-founder never sees the trigger that opens it. -->
+  <div class="modal-overlay" id="pay-modal">
+    <div class="modal-dialog">
+      <div class="modal-title" id="pay-modal-title">Send payout</div>
+      <div class="modal-sub" id="pay-modal-sub"></div>
+
+      <div class="modal-field">
+        <label for="pay-amount">Amount (USD)</label>
+        <input type="number" id="pay-amount" min="0.01" step="0.01" inputmode="decimal">
+      </div>
+      <div class="modal-field">
+        <label for="pay-note">Note (Venmo memo)</label>
+        <input type="text" id="pay-note" maxlength="280" placeholder="Thank you">
+      </div>
+
+      <div class="modal-error" id="pay-modal-error"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="pay-modal-cancel">Cancel</button>
+        <button type="button" class="btn-primary" id="pay-modal-confirm">Send via Venmo</button>
+      </div>
+    </div>
+  </div>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/payouts.js"></script>
+</body>
+</html>

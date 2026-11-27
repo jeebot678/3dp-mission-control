@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Keys - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .keys-table th, .keys-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); vertical-align: middle; }
+    .keys-table th { font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.5); background: #141414; position: sticky; top: 0; }
+    .keys-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+    .platform-pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .platform-etsy       { background: rgba(245,140,80,0.15);  color: #ffb38a; }
+    .platform-ebay       { background: rgba(122,168,255,0.15); color: #95baff; }
+    .platform-medusa     { background: rgba(170,120,255,0.15); color: #c29bff; }
+    .platform-tailscale  { background: rgba(0,230,210,0.15);   color: #5fe5d0; }
+    .platform-quickbooks { background: rgba(80,200,120,0.18);  color: #7be09b; }
+    .platform-default    { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+
+    .var-name { font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 12.5px; color: #fff; }
+    .var-managed-tag {
+      display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      color: #ffbf3a; background: rgba(255,170,0,0.12);
+      border: 1px solid rgba(255,170,0,0.25); border-radius: 999px;
+      padding: 1px 8px;
+    }
+
+    .value-cell {
+      font-family: ui-monospace, SF Mono, Menlo, monospace;
+      font-size: 12.5px;
+      color: rgba(255,255,255,0.85);
+      max-width: 460px;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    .value-empty { color: rgba(255,255,255,0.3); font-style: italic; font-family: inherit; }
+    .value-actions { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; vertical-align: middle; }
+
+    .icon-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.75);
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 0;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .icon-btn svg { width: 14px; height: 14px; }
+
+    .row-edit-btn {
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.85);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 5px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .row-edit-btn:hover { background: rgba(255,255,255,0.1); }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 500; display: none; align-items: center; justify-content: center; }
+    .modal-dialog { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 24px; width: 520px; max-width: calc(100vw - 48px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; color: #fff; }
+    .modal-sub { font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 16px; font-family: ui-monospace, SF Mono, Menlo, monospace; }
+    .modal-field { margin-bottom: 12px; }
+    .modal-field label { display: block; font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 4px; }
+    .modal-field textarea {
+      width: 100%; box-sizing: border-box;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 6px; padding: 8px 10px; color: #fff;
+      font-size: 13px; font-family: ui-monospace, SF Mono, Menlo, monospace;
+      outline: none; resize: vertical; min-height: 88px;
+    }
+    .modal-field textarea:focus { border-color: #7aa8ff; }
+    .modal-warning {
+      margin: 8px 0 0;
+      font-size: 12px; line-height: 1.5;
+      color: #ffbf3a;
+      background: rgba(255,170,0,0.1);
+      border: 1px solid rgba(255,170,0,0.22);
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .modal-error { color: #ff8a8a; font-size: 12px; min-height: 16px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .btn-primary { background: #7aa8ff; color: #0a1e3f; border: none; border-radius: 6px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .btn-primary:hover { background: #95baff; }
+    .btn-primary:disabled { opacity: 0.6; cursor: default; }
+    .btn-secondary { background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">API Keys</h2>
+      </div>
+
+      <div class="catalog-table-wrapper">
+        <table class="keys-table" id="keys-table">
+          <thead>
+            <tr>
+              <th style="width:140px;">Belongs to</th>
+              <th style="width:200px;">Variable</th>
+              <th>Value</th>
+              <th style="width:1%;white-space:nowrap;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="keys-tbody">
+            <tr><td colspan="4" style="padding:24px;text-align:center;color:rgba(255,255,255,0.4);">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-overlay" id="edit-modal">
+    <div class="modal-dialog">
+      <div class="modal-title">Edit value</div>
+      <div class="modal-sub" id="edit-target"></div>
+      <div class="modal-field">
+        <label for="edit-value">Value</label>
+        <textarea id="edit-value" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      </div>
+      <div class="modal-warning" id="edit-warning" style="display:none;"></div>
+      <div class="modal-error" id="edit-error"></div>
+      <div class="modal-actions">
+        <button id="edit-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button id="edit-save" type="button" class="btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/api-keys.js" defer></script>
+</body>
+</html>

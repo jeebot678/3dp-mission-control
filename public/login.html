@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in · Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background:
+        radial-gradient(ellipse at top, rgba(30,30,40,0.5) 0%, transparent 50%),
+        radial-gradient(ellipse at bottom right, rgba(20,20,30,0.3) 0%, transparent 50%),
+        #000;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+    }
+    .login-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px;
+      padding: 32px 32px 28px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand-logo {
+      height: 36px;
+      width: auto;
+      object-fit: contain;
+    }
+    .brand-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.2;
+    }
+    h1 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
+    }
+    .field input {
+      width: 100%;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .field input:focus { border-color: #7aa8ff; }
+    /* Password input + visibility toggle. The button overlays the right edge
+       of the input; padding-right on the input keeps text from flowing under
+       it. */
+    .password-wrap { position: relative; }
+    .password-wrap input { padding-right: 40px; }
+    .password-toggle {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      padding: 6px;
+      cursor: pointer;
+      color: rgba(255,255,255,0.55);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+    }
+    .password-toggle:hover { color: #fff; background: rgba(255,255,255,0.06); }
+    .password-toggle svg { width: 18px; height: 18px; display: block; }
+    .submit {
+      width: 100%;
+      background: #7aa8ff;
+      color: #0a1e3f;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      margin-top: 6px;
+      letter-spacing: 0.02em;
+    }
+    .submit:disabled { opacity: 0.5; cursor: not-allowed; }
+    .submit:hover:not(:disabled) { background: #95baff; }
+    .error {
+      color: #ff8a8a;
+      font-size: 12px;
+      min-height: 16px;
+      margin-top: 10px;
+    }
+    .footer-note {
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+      margin-top: 18px;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+  <form class="login-card" id="login-form" autocomplete="on">
+    <div class="brand">
+      <img src="/Props_Menu_Light_Full.png" alt="Mission Control" class="brand-logo">
+      <div class="brand-text">Mission<br>Control</div>
+    </div>
+    <h1>Sign in</h1>
+    <div class="field">
+      <label for="username">Username or email</label>
+      <input type="text" id="username" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="password-wrap">
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+        <button type="button" class="password-toggle" id="password-toggle" aria-label="Show password" aria-pressed="false" tabindex="-1">
+          <svg id="eye-show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg id="eye-hide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10 10 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 4.13-5.31"/><path d="M9.9 4.24A9.7 9.7 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+        </button>
+      </div>
+    </div>
+    <button type="submit" class="submit" id="submit-btn">Sign in</button>
+    <div class="error" id="error"></div>
+    <div class="footer-note">Access is granted by the administrator.</div>
+  </form>
+  <script src="/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <!-- Action Bar -->
+      <div class="action-bar">
+        <h2 class="page-title">Dashboard</h2>
+        <div class="action-buttons">
+          <span id="dash-last-update" class="dash-last-update"></span>
+          <button id="sync-all" class="btn">🔄 Sync All</button>
+        </div>
+      </div>
+
+      <!-- Collab dashboard (royalty timeline) — shown to users with the
+           collab role. Stacked above builder when a user has both. -->
+      <div id="collab-dashboard" class="role-dashboard" hidden>
+        <h3 class="dash-section-title">Royalties</h3>
+
+        <div id="collab-window" class="window-tabs"></div>
+
+        <div id="collab-stats" class="kpi-grid"></div>
+
+        <section class="dash-section">
+          <div id="collab-chart" class="collab-chart"></div>
+        </section>
+
+        <section class="dash-section">
+          <h3 class="dash-section-title">New jobs</h3>
+          <div id="collab-jobs" class="collab-jobs-list"></div>
+        </section>
+      </div>
+
+      <!-- Builder dashboard (printer ops) — shown to users with the builder
+           role. Below collab when a user has both. -->
+      <div id="builder-dashboard" class="role-dashboard" hidden>
+        <section class="dash-section">
+          <h3 class="dash-section-title">Production</h3>
+          <div id="builder-uptime" class="uptime-list"></div>
+        </section>
+
+        <section class="dash-section">
+          <h3 class="dash-section-title">Per-printer</h3>
+          <div id="builder-per-printer" class="printer-card-grid"></div>
+        </section>
+
+        <section class="dash-section">
+          <h3 class="dash-section-title">Print queue (new orders)</h3>
+          <div id="builder-queue" class="builder-queue"></div>
+        </section>
+      </div>
+
+      <!-- Root/cofounder dashboard — business snapshot above production
+           telemetry. Hidden for collab/builder-only users. -->
+      <div id="root-dashboard">
+        <!-- Window selector -->
+        <div id="dash-window" class="window-tabs"></div>
+
+        <!-- Production density heatmap. Sits at the top of the page so the
+             first thing ops sees is "did we keep the printers warm?". Cell
+             granularity scales with the window selected above. -->
+        <section class="dash-section">
+          <div id="dash-heatmap" class="heatmap-wrap"></div>
+        </section>
+
+        <!-- Two-column row: per-user to-do list (left) + business snapshot
+             tiles stacked on the right. -->
+        <section class="dash-section dash-split">
+          <div class="dash-split-left">
+            <div id="dash-todos" class="todos-card"></div>
+          </div>
+          <div class="dash-split-right">
+            <h3 class="dash-section-title">Business snapshot</h3>
+            <div id="dash-business" class="business-stack"></div>
+          </div>
+        </section>
+
+        <!-- KPI hero tiles -->
+        <div id="dash-kpis" class="kpi-grid"></div>
+
+        <section class="dash-section">
+          <h3 class="dash-section-title">Sales by platform</h3>
+          <div id="dash-platforms" class="platform-bars"></div>
+        </section>
+
+        <!-- Uptime strip -->
+        <section class="dash-section">
+          <h3 class="dash-section-title">Production</h3>
+          <div id="dash-uptime" class="uptime-list"></div>
+        </section>
+
+        <!-- Per-printer breakdown -->
+        <section class="dash-section">
+          <h3 class="dash-section-title">Per-printer</h3>
+          <div id="dash-per-printer" class="printer-card-grid"></div>
+        </section>
+
+        <!-- 30d time series -->
+        <section class="dash-section">
+          <div id="dash-series" class="spark-wrap"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/dashboard.js"></script>
+</body>
+</html>

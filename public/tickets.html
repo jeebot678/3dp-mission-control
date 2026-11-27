@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tickets - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    /* Tickets-specific styles. Mirrors the dark/glass aesthetic of style.css
+       (--bg-card, --border, --accent) so we don't drift from the rest of the
+       app. Kept inline to avoid a tickets.css round-trip — this page's
+       chrome is light. */
+    .tickets-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin: 18px 0 14px;
+    }
+    .tickets-toolbar select,
+    .tickets-toolbar input[type="search"] {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .tickets-toolbar select:focus,
+    .tickets-toolbar input[type="search"]:focus {
+      border-color: var(--accent);
+    }
+    .tickets-toolbar input[type="search"] {
+      flex: 1;
+      min-width: 200px;
+      max-width: 320px;
+    }
+    .tickets-toolbar .toolbar-spacer { flex: 1; }
+    .tickets-toolbar label.toolbar-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .tickets-toolbar label.toolbar-chip input { accent-color: var(--accent); }
+    .tickets-toolbar label.toolbar-chip:has(input:checked) {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .tickets-summary {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .summary-pill {
+      padding: 8px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .summary-pill .n {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-pill.is-critical .n { color: var(--urgent); }
+    .summary-pill.is-overdue .n  { color: var(--warning); }
+
+    .tickets-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-card);
+    }
+    .tickets-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .tickets-table th,
+    .tickets-table td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .tickets-table th {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.2);
+    }
+    .tickets-table tbody tr {
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .tickets-table tbody tr:hover { background: var(--bg-card-hover); }
+    .tickets-table tbody tr:last-child td { border-bottom: none; }
+    .tickets-table .ticket-title { color: var(--text-primary); font-weight: 500; }
+    .tickets-table .ticket-id { color: var(--text-muted); margin-right: 8px; }
+    .tickets-table .ticket-due {
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    .tickets-table .ticket-due.is-overdue { color: var(--urgent); font-weight: 600; }
+
+    /* Priority + status pills */
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .pill.pri-critical { background: rgba(255, 68, 68, 0.18); color: #ff8a8a; border: 1px solid rgba(255, 68, 68, 0.35); }
+    .pill.pri-high     { background: rgba(255, 170, 0, 0.18); color: #ffcd72; border: 1px solid rgba(255, 170, 0, 0.35); }
+    .pill.pri-medium   { background: rgba(122, 168, 255, 0.18); color: #9cc1ff; border: 1px solid rgba(122, 168, 255, 0.35); }
+    .pill.pri-low      { background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); border: 1px solid var(--border); }
+
+    .pill.st-open         { background: rgba(0, 255, 136, 0.14); color: #6cf2b1; border: 1px solid rgba(0, 255, 136, 0.3); }
+    .pill.st-in_progress  { background: rgba(255, 136, 68, 0.16); color: #ffaa78; border: 1px solid rgba(255, 136, 68, 0.35); }
+    .pill.st-blocked      { background: rgba(255, 68, 68, 0.14); color: #ff9999; border: 1px solid rgba(255, 68, 68, 0.32); }
+    .pill.st-resolved     { background: rgba(122, 168, 255, 0.14); color: #9cc1ff; border: 1px solid rgba(122, 168, 255, 0.3); }
+    .pill.st-closed       { background: rgba(255, 255, 255, 0.04); color: var(--text-muted); border: 1px solid var(--border); }
+
+    .empty-state {
+      padding: 60px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+    .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state h3 { margin: 0 0 6px; font-size: 16px; color: var(--text-primary); }
+
+    /* ---------- Modal shell ---------- */
+    .ticket-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(2px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .ticket-modal {
+      background: #0f0f10;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 760px;
+      max-height: calc(100vh - 48px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    }
+    .ticket-modal-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 20px 24px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ticket-modal-header h3 {
+      flex: 1;
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+    .ticket-modal-header .pill { margin-top: 3px; }
+    .ticket-modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .ticket-modal-close:hover { color: var(--text-primary); }
+
+    .ticket-modal-body {
+      padding: 18px 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .ticket-modal-footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .ticket-meta {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 10px 16px;
+      font-size: 13px;
+      margin-bottom: 18px;
+      align-items: center;
+    }
+    .ticket-meta dt { color: var(--text-muted); font-size: 12px; letter-spacing: 0.03em; text-transform: uppercase; }
+    .ticket-meta dd { color: var(--text-primary); margin: 0; }
+    .ticket-meta select,
+    .ticket-meta input,
+    .ticket-meta textarea {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 6px 9px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .ticket-meta select:focus,
+    .ticket-meta input:focus,
+    .ticket-meta textarea:focus { border-color: var(--accent); }
+    .ticket-meta select:disabled,
+    .ticket-meta input:disabled,
+    .ticket-meta textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .ticket-desc {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 18px;
+    }
+    .ticket-desc.is-empty { color: var(--text-muted); font-style: italic; }
+    .ticket-desc-edit {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 100px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      outline: none;
+      resize: vertical;
+    }
+    .ticket-desc-edit:focus { border-color: var(--accent); }
+
+    .section-h {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 8px;
+      font-weight: 600;
+    }
+
+    /* attachments list */
+    .att-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .att-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    .att-row a { color: #9cc1ff; text-decoration: none; flex: 1; word-break: break-all; }
+    .att-row a:hover { text-decoration: underline; }
+    .att-row .att-size { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .att-add {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .att-add .btn { font-size: 12px; }
+    .att-add .att-hint { font-size: 12px; color: var(--text-muted); }
+
+    /* activity / comments thread */
+    .activity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .activity-item {
+      display: flex;
+      gap: 10px;
+    }
+    .activity-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #444, #222);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .activity-body { flex: 1; min-width: 0; }
+    .activity-head {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+    .activity-head .author { color: var(--text-primary); font-weight: 600; }
+    .activity-head .ago { color: var(--text-muted); margin-left: 6px; }
+    .activity-bubble {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: var(--text-primary);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .activity-system {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+    .activity-system .author { color: var(--text-primary); font-style: normal; font-weight: 600; }
+    .activity-delete {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+      margin-left: 6px;
+      padding: 0;
+    }
+    .activity-delete:hover { color: var(--urgent); }
+
+    .comment-input-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .comment-input-wrap textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+      outline: none;
+      resize: vertical;
+      min-height: 60px;
+    }
+    .comment-input-wrap textarea:focus { border-color: var(--accent); }
+    .comment-input-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .order-link-row {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      gap: 8px;
+    }
+
+    /* New-ticket modal: searchable order picker */
+    .order-link-picker { position: relative; }
+    .order-link-picker input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .order-link-picker input[type="text"]:focus { border-color: var(--accent); }
+    .order-link-results {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 260px;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      z-index: 10;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .order-link-results .row {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .order-link-results .row:last-child { border-bottom: none; }
+    .order-link-results .row:hover,
+    .order-link-results .row.is-focused { background: rgba(255,255,255,0.06); }
+    .order-link-results .row .buyer { color: var(--text-primary); font-weight: 600; }
+    .order-link-results .row .meta { color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+    .order-link-results .row .items { color: var(--text-secondary); font-size: 11px; margin-top: 2px; }
+    .order-link-results .empty,
+    .order-link-results .loading { padding: 10px; color: var(--text-muted); font-size: 12px; }
+    .order-link-selected {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    .order-link-selected .label { flex: 1; }
+    .order-link-selected .label .buyer { color: var(--text-primary); font-weight: 600; }
+    .order-link-selected .label .meta { color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+    .order-link-selected .clear {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      padding: 0 4px;
+    }
+    .order-link-selected .clear:hover { color: var(--text-primary); }
+
+    .btn {
+      background: rgba(255,255,255,0.06);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 500;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+    .btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: var(--border-light); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #000; border-color: var(--accent); }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
+    .btn-danger { color: #ff9a9a; border-color: rgba(255, 68, 68, 0.4); }
+    .btn-danger:hover:not(:disabled) { background: rgba(255, 68, 68, 0.12); }
+    .btn-link {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .btn-link:hover:not(:disabled) { color: var(--text-primary); }
+
+    .ticket-form-row { display: flex; gap: 10px; }
+    .ticket-form-row > * { flex: 1; }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Tickets</h2>
+        <div class="action-buttons">
+          <button id="tickets-new" class="btn btn-primary">+ New Ticket</button>
+        </div>
+      </div>
+
+      <div class="tickets-summary" id="tickets-summary"></div>
+
+      <div class="tickets-toolbar">
+        <input type="search" id="filter-search" placeholder="Search title or description…">
+        <select id="filter-status">
+          <option value="">All statuses</option>
+        </select>
+        <select id="filter-priority">
+          <option value="">All priorities</option>
+        </select>
+        <select id="filter-category">
+          <option value="">All categories</option>
+        </select>
+        <select id="filter-assignee">
+          <option value="">All assignees</option>
+          <option value="__unassigned__">Unassigned</option>
+        </select>
+        <label class="toolbar-chip"><input type="checkbox" id="filter-mine"> Mine</label>
+        <label class="toolbar-chip"><input type="checkbox" id="filter-open" checked> Open only</label>
+        <div class="toolbar-spacer"></div>
+        <button class="btn btn-link" id="filter-clear">Clear filters</button>
+      </div>
+
+      <div class="tickets-table-wrap">
+        <table class="tickets-table">
+          <thead>
+            <tr>
+              <th style="width:90px;">Priority</th>
+              <th style="width:110px;">Status</th>
+              <th>Title</th>
+              <th style="width:140px;">Category</th>
+              <th style="width:150px;">Assignee</th>
+              <th style="width:130px;">Due / Created</th>
+            </tr>
+          </thead>
+          <tbody id="tickets-tbody"></tbody>
+        </table>
+        <div id="tickets-empty" class="empty-state" style="display:none;">
+          <div class="empty-icon">🎫</div>
+          <h3>No tickets match your filters</h3>
+          <p>Click <strong>+ New Ticket</strong> to create one, or clear the filters above.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Detail / edit modal -->
+  <div id="ticket-detail-overlay" class="ticket-modal-overlay" style="display:none;">
+    <div class="ticket-modal">
+      <div class="ticket-modal-header">
+        <h3 id="ticket-detail-title">Ticket</h3>
+        <button class="ticket-modal-close" id="ticket-detail-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="ticket-modal-body" id="ticket-detail-body"></div>
+      <div class="ticket-modal-footer" id="ticket-detail-footer"></div>
+    </div>
+  </div>
+
+  <!-- New-ticket modal -->
+  <div id="ticket-new-overlay" class="ticket-modal-overlay" style="display:none;">
+    <div class="ticket-modal" style="max-width:600px;">
+      <div class="ticket-modal-header">
+        <h3>New Ticket</h3>
+        <button class="ticket-modal-close" id="ticket-new-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="ticket-modal-body">
+        <form id="ticket-new-form">
+          <div style="margin-bottom:14px;">
+            <label class="section-h" for="new-title">Title</label>
+            <input type="text" id="new-title" name="title" required maxlength="200" placeholder="e.g. Replace damaged Karambit for buyer Jane D." style="width:100%;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);padding:9px 12px;border-radius:7px;font-size:14px;font-family:inherit;outline:none;">
+          </div>
+          <div style="margin-bottom:14px;">
+            <label class="section-h" for="new-description">Description</label>
+            <textarea id="new-description" name="description" rows="5" placeholder="What needs to happen? Include order #, what's wrong, anything the operator needs to know." class="ticket-desc-edit"></textarea>
+          </div>
+          <div class="ticket-form-row" style="margin-bottom:14px;">
+            <div>
+              <label class="section-h" for="new-priority">Priority</label>
+              <select id="new-priority" name="priority" style="width:100%;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);padding:8px 10px;border-radius:7px;font-size:13px;"></select>
+            </div>
+            <div>
+              <label class="section-h" for="new-category">Category</label>
+              <select id="new-category" name="category" style="width:100%;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);padding:8px 10px;border-radius:7px;font-size:13px;"></select>
+            </div>
+            <div>
+              <label class="section-h" for="new-assignee">Assignee</label>
+              <select id="new-assignee" name="assignedToUserId" style="width:100%;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);padding:8px 10px;border-radius:7px;font-size:13px;">
+                <option value="">Unassigned</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:14px;">
+            <label class="section-h" for="new-order-search">Link to order (optional)</label>
+            <div class="order-link-picker">
+              <input type="hidden" id="new-order-platform" value="">
+              <input type="hidden" id="new-order-id" value="">
+              <div id="new-order-selected" class="order-link-selected" style="display:none;"></div>
+              <input type="text" id="new-order-search" placeholder="Search recent shipped orders by buyer name or item…" autocomplete="off">
+              <div id="new-order-results" class="order-link-results" style="display:none;"></div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="ticket-modal-footer">
+        <button type="button" class="btn" id="ticket-new-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="ticket-new-save">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/tickets.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof initTicketsPage === 'function') initTicketsPage();
+    });
+  </script>
+</body>
+</html>

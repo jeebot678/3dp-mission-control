@@ -1,0 +1,33 @@
+node_modules/
+.venv/
+.env
+.env.*
+!.env.example
+# All operational records, credentials, stock, customer details, and backups.
+data/**
+!data/.gitkeep
+.local/
+work/
+outputs/
+/vendor/
+*.log
+*.db
+*.db-*
+*.sqlite*
+*.bak*
+*.pem
+*.key
+*.p12
+*.pfx
+*.tar*
+*.zip
+*.zst
+*.xlsx
+*.pdf
+*service-account*.json
+*-sa.json
+client_secret*.json
+oauth-*.json
+.DS_Store
+# Optional STEP renderer is installed locally, not redistributed here.
+public/vendor/occt/

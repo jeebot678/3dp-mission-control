@@ -1,0 +1,29 @@
+{
+  "name": "mission-control",
+  "version": "1.0.0",
+  "description": "Self-hosted workshop, orders, inventory and print-farm dashboard (work in progress)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "setup": "node scripts/setup.js",
+    "create-user": "node scripts/create-user.js",
+    "test": "node --test tests/*.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "commonjs",
+  "dependencies": {
+    "basic-ftp": "^5.2.2",
+    "better-sqlite3": "^12.8.0",
+    "mqtt": "^5.15.1",
+    "pdf-lib": "^1.17.1",
+    "pdfkit": "^0.18.0",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^24.36.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Permissions - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .users-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .users-table th, .users-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .users-table th { font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.5); background: #141414; }
+    .users-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .role-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 4px; }
+    .role-root { background: rgba(255,170,0,0.15); color: #ffbf3a; }
+    .role-cofounder { background: rgba(122,168,255,0.15); color: #95baff; }
+    .role-collab { background: rgba(170,120,255,0.15); color: #c29bff; }
+    .role-builder { background: rgba(0,230,210,0.15); color: #5fe5d0; }
+    .inactive-pill { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.4); display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; text-transform: uppercase; }
+    .row-btn { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-family: inherit; margin-right: 4px; }
+    .row-btn:hover { background: rgba(255,255,255,0.1); }
+    .row-btn-danger { color: #ff9a9a; border-color: rgba(255,140,140,0.3); }
+    .row-btn-danger:hover { background: rgba(255,140,140,0.1); }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 500; display: none; align-items: center; justify-content: center; }
+    .modal-dialog { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 24px; width: 760px; max-width: calc(100vw - 48px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+    .modal-field { margin-bottom: 12px; }
+    .modal-field label { display: block; font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 4px; }
+    .modal-field input[type="text"],
+    .modal-field input[type="email"],
+    .modal-field input[type="password"] { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 14px; font-family: inherit; outline: none; box-sizing: border-box; }
+    .modal-field input[type="text"]:focus,
+    .modal-field input[type="email"]:focus,
+    .modal-field input[type="password"]:focus { border-color: #7aa8ff; }
+    .roles-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    /* Role toggle — a plain button that lights up when selected. No checkbox
+       element: the button itself carries state via .is-checked. */
+    .role-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.75);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .role-toggle:hover:not(:disabled) { background: rgba(255,255,255,0.07); color: #fff; }
+    .role-toggle.is-checked {
+      background: rgba(122,168,255,0.18);
+      border-color: #7aa8ff;
+      color: #c6dbff;
+    }
+    .role-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Access matrix (read-only legend): which role sees which page. Column
+       widths are uniform and tight so 10 page columns fit without wrapping. */
+    .access-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-top: 8px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 6px;
+      overflow: hidden;
+      table-layout: fixed;
+    }
+    .access-matrix th, .access-matrix td {
+      padding: 5px 2px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-right: 1px solid rgba(255,255,255,0.06);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .access-matrix tr:last-child th,
+    .access-matrix tr:last-child td { border-bottom: none; }
+    .access-matrix th:last-child, .access-matrix td:last-child { border-right: none; }
+    .access-matrix thead th {
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: rgba(255,255,255,0.55);
+      background: rgba(255,255,255,0.03);
+      font-size: 9px;
+      line-height: 1.2;
+      padding: 6px 2px;
+    }
+    /* First column (role names) gets a fixed width; every remaining column
+       divides the rest of the row evenly. */
+    .access-matrix thead th:first-child { width: 92px; }
+    .access-matrix tbody th {
+      text-align: left;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: rgba(255,255,255,0.85);
+      padding-left: 10px;
+      white-space: nowrap;
+      font-size: 11px;
+    }
+    .access-matrix .tick { color: #6ddb8f; font-weight: 700; font-size: 13px; }
+    .access-matrix .no { color: rgba(255,255,255,0.18); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .modal-error { color: #ff8a8a; font-size: 12px; min-height: 16px; margin-top: 8px; }
+    .btn-primary { background: #7aa8ff; color: #0a1e3f; border: none; border-radius: 6px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .btn-primary:hover { background: #95baff; }
+    .btn-secondary { background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+    .muted { color: rgba(255,255,255,0.4); font-size: 12px; }
+    .role-desc { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Permissions</h2>
+        <div class="action-buttons">
+          <button id="btn-new-user" class="btn btn-primary">+ New User</button>
+        </div>
+      </div>
+
+      <div style="margin: 12px 0 20px; font-size: 13px; color: rgba(255,255,255,0.55); line-height: 1.5;">
+        Only the <strong style="color:#ffbf3a">root</strong> user can manage accounts.
+        Assign one or more roles per user — effective page access is the union.
+        <span class="muted">root is not re-assignable; create it via the CLI.</span>
+      </div>
+
+      <div class="catalog-table-wrapper">
+        <table class="users-table" id="users-table">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Display name</th>
+              <th>Email</th>
+              <th>Roles</th>
+              <th>Last login</th>
+              <th>Status</th>
+              <th style="width:1%;white-space:nowrap;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody">
+            <tr><td colspan="7" class="muted" style="padding:24px;text-align:center;">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Create / Edit user modal -->
+  <div class="modal-overlay" id="user-modal">
+    <div class="modal-dialog">
+      <div class="modal-title" id="user-modal-title">New user</div>
+
+      <div class="modal-field" id="f-username-wrap">
+        <label for="f-username">Username</label>
+        <input type="text" id="f-username" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="role-desc">Picked by the user during their first sign-in.</div>
+      </div>
+
+      <div class="modal-field">
+        <label for="f-display-name">Display name <span class="muted" id="f-display-hint">(optional)</span></label>
+        <input type="text" id="f-display-name">
+      </div>
+
+      <div class="modal-field">
+        <label for="f-email">Email <span class="muted" id="f-email-hint">(optional)</span></label>
+        <input type="email" id="f-email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="person@example.com">
+        <div class="role-desc" id="f-email-note" style="display:none;">A welcome email with a temporary password and Tailscale invite is sent to this address.</div>
+      </div>
+
+      <div class="modal-field" id="f-venmo-wrap">
+        <label for="f-venmo">Venmo handle <span class="muted">(optional)</span></label>
+        <input type="text" id="f-venmo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@theirhandle">
+        <div class="role-desc">Required only when this user is being paid via Venmo from the Payouts page.</div>
+      </div>
+
+      <div class="modal-field" id="f-password-wrap">
+        <label for="f-password">Password</label>
+        <input type="password" id="f-password" autocomplete="new-password">
+        <div class="role-desc" id="f-password-note">At least 8 characters. Leave blank when editing to keep the current password.</div>
+      </div>
+
+      <div class="modal-field">
+        <label>Roles</label>
+        <div class="roles-group" id="f-roles"></div>
+        <div class="role-desc" style="margin-top:10px;">Click a role to toggle it. Multiple roles combine — effective access is the union.</div>
+        <table class="access-matrix" id="access-matrix"></table>
+      </div>
+
+      <div class="modal-field" id="f-active-wrap" style="display:none;">
+        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:rgba(255,255,255,0.8);">
+          <input type="checkbox" id="f-active">
+          <span>Active (unchecked = blocked from logging in)</span>
+        </label>
+      </div>
+
+      <div class="modal-error" id="user-modal-error"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="user-modal-cancel">Cancel</button>
+        <button type="button" class="btn-primary" id="user-modal-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/permissions.js"></script>
+</body>
+</html>

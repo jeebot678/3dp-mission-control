@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accounting - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .filter-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
+    .filter-bar label { font-size: 12px; color: rgba(255,255,255,0.6); display: flex; flex-direction: column; gap: 4px; }
+    .filter-bar input { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+    .quick-ranges { display: flex; gap: 6px; }
+    .quick-range { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 5px 10px; font-size: 12px; color: rgba(255,255,255,0.8); cursor: pointer; font-family: inherit; }
+    .quick-range:hover { background: rgba(255,255,255,0.08); }
+    .quick-range.is-active { background: rgba(122,168,255,0.15); border-color: #7aa8ff; color: #b0ccff; }
+
+    .panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; margin-top: 14px; }
+    .panel h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.6); display: flex; justify-content: space-between; align-items: center; }
+    .panel h3 .pill { font-size: 10px; }
+    .muted { color: rgba(255,255,255,0.4); font-size: 12px; }
+
+    .btn { background: rgba(122,168,255,0.15); color: #b0ccff; border: 1px solid rgba(122,168,255,0.4); border-radius: 6px; padding: 7px 14px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+    .btn:hover { background: rgba(122,168,255,0.25); }
+    .btn.ghost { background: transparent; color: rgba(255,255,255,0.65); border-color: rgba(255,255,255,0.15); }
+    .btn.ghost:hover { background: rgba(255,255,255,0.06); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+
+    /* Reconnect modal */
+    .reconnect-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 600; display: none; align-items: center; justify-content: center; }
+    .reconnect-modal { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 22px 24px; width: 540px; max-width: calc(100vw - 48px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .reconnect-modal h2 { margin: 0 0 4px; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+    .reconnect-modal .step { font-size: 13px; color: rgba(255,255,255,0.85); margin: 12px 0 6px; }
+    .reconnect-modal .step .num { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; background: rgba(122,168,255,0.2); color: #b0ccff; border-radius: 50%; font-size: 11px; font-weight: 700; margin-right: 6px; }
+    .reconnect-modal .err { color: #ff8a8a; font-size: 12px; min-height: 16px; margin-top: 8px; }
+    .reconnect-modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .spinner { width: 14px; height: 14px; border: 2px solid rgba(122,168,255,0.25); border-top-color: #7aa8ff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Hero row at the top of the page */
+    .hero-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+    @media (max-width: 1100px) { .hero-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px)  { .hero-row { grid-template-columns: 1fr; } }
+    .hero-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 18px 22px; }
+    .hero-card .hero-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 8px; }
+    .hero-card .hero-value { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; color: #fff; }
+    .hero-card.hero-income .hero-value { color: #6ddb8f; }
+    .hero-card.hero-expense .hero-value { color: #ff9c80; }
+    .hero-card.hero-net .hero-value { color: #b0ccff; }
+    .hero-card.hero-draws .hero-value { color: #ffbf3a; }
+    .hero-card .hero-sub { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 8px; line-height: 1.4; }
+
+    /* Two pies side-by-side. Stack on narrow screens. */
+    .pies-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 1100px) { .pies-row { grid-template-columns: 1fr; } }
+
+    /* Pie chart + legend. Inside the narrower (half-width) panels the legend
+       wraps below the SVG once breathing room runs out. */
+    .pie-row { display: grid; grid-template-columns: minmax(180px, 220px) 1fr; gap: 20px; align-items: center; }
+    @media (max-width: 1300px) { .pie-row { grid-template-columns: 1fr; } }
+    .pie-svg { width: 100%; max-width: 220px; height: auto; }
+    .pie-svg .pie-slice { stroke: #141414; stroke-width: 2; transition: opacity 0.15s; }
+    .pie-svg .pie-slice:hover { opacity: 0.85; }
+    .pie-empty-circle { fill: rgba(255,255,255,0.04); stroke: rgba(255,255,255,0.1); stroke-width: 1; }
+    .legend { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .legend-row { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 10px; align-items: center; padding: 4px 0; }
+    .legend-swatch { width: 12px; height: 12px; border-radius: 3px; }
+    .legend-name { color: rgba(255,255,255,0.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .legend-pct { color: rgba(255,255,255,0.45); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .legend-amount { font-variant-numeric: tabular-nums; font-weight: 600; color: #fff; min-width: 80px; text-align: right; }
+    .legend-row.is-empty .legend-name { color: rgba(255,255,255,0.4); font-style: italic; }
+    .legend-row.is-empty .legend-amount { color: rgba(255,255,255,0.4); font-weight: 400; }
+    .legend-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 0; }
+    .legend-total { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 10px; align-items: center; padding-top: 6px; font-weight: 700; font-size: 13px; }
+    .legend-total .legend-name { color: rgba(255,255,255,0.65); text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; }
+    .legend-total .legend-amount { font-size: 14px; }
+
+    .err-box { background: rgba(255,138,138,0.08); border: 1px solid rgba(255,138,138,0.25); color: #ffa9a9; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-top: 10px; }
+    .empty { color: rgba(255,255,255,0.35); font-size: 13px; padding: 18px 0; text-align: center; }
+
+    /* Account tabs */
+    .acct-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 14px; }
+    .acct-tab { background: transparent; border: none; padding: 10px 14px 11px; cursor: pointer; font-family: inherit; color: rgba(255,255,255,0.55); font-size: 13px; border-bottom: 2px solid transparent; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    .acct-tab:hover { color: #fff; }
+    .acct-tab.is-active { color: #fff; border-bottom-color: #7aa8ff; }
+    .acct-tab .tab-name { font-weight: 600; }
+    .acct-tab .tab-meta { font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.4); font-variant-numeric: tabular-nums; }
+    .acct-tab.is-active .tab-meta { color: #b0ccff; }
+
+    /* Period totals row above transactions */
+    .tx-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .tx-total { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 12px; }
+    .tx-total .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+    .tx-total .value { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tx-total .value.in { color: #6ddb8f; }
+    .tx-total .value.out { color: #ff9c80; }
+    .tx-total .value.net { color: #b0ccff; }
+
+    /* Transaction table */
+    .tx-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .tx-tbl th, .tx-tbl td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: top; }
+    .tx-tbl th { font-weight: 600; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.45); text-align: left; position: sticky; top: 0; background: #141414; z-index: 2; }
+    .tx-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .tx-tbl td.amt-pos { color: #6ddb8f; font-weight: 600; }
+    .tx-tbl td.amt-neg { color: #ff9c80; font-weight: 600; }
+    .tx-tbl td.col-date { white-space: nowrap; color: rgba(255,255,255,0.65); }
+    .tx-tbl td.col-type { font-size: 11px; color: rgba(255,255,255,0.55); white-space: nowrap; }
+    .tx-tbl td.col-memo { color: rgba(255,255,255,0.55); font-size: 11.5px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tx-tbl td.col-split { font-size: 11px; color: rgba(122,168,255,0.85); }
+    .tx-tbl td.col-split .empty-cat { color: rgba(255,255,255,0.25); }
+    /* Fixed width so opening the tag popup never reflows the table. */
+    .tx-tbl td.col-tag, .tx-tbl th.col-tag { width: 160px; max-width: 160px; font-size: 11px; }
+    .tx-tag-display {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255,191,58,0.14);
+      color: #ffd089;
+      cursor: pointer;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .tx-tag-display.is-empty {
+      background: transparent;
+      color: rgba(255,255,255,0.3);
+      border: 1px dashed rgba(255,255,255,0.15);
+      font-style: italic;
+    }
+    .tx-tag-display:hover { border-color: rgba(255,191,58,0.5); }
+
+    /* Tag popup modal — matches the reconnect-modal layout. */
+    .tag-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 650; display: none; align-items: center; justify-content: center; }
+    .tag-overlay.is-open { display: flex; }
+    .tag-modal { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 20px 22px; width: 460px; max-width: calc(100vw - 48px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .tag-modal h2 { margin: 0 0 6px; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.6); }
+    .tag-modal .tag-context { font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 14px; }
+    .tag-modal .tag-context strong { color: rgba(255,255,255,0.9); font-weight: 600; }
+    .tag-modal label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.45); margin: 12px 0 6px; }
+    .tag-modal input[type="text"] {
+      width: 100%; box-sizing: border-box;
+      background: rgba(255,255,255,0.06); color: #fff;
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;
+      padding: 8px 10px; font-size: 13px; font-family: inherit;
+    }
+    .tag-modal input[type="text"]:focus { outline: none; border-color: rgba(255,191,58,0.6); }
+    .tag-suggestions { display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow-y: auto; padding: 2px 0; }
+    .tag-suggestion {
+      background: rgba(255,191,58,0.12); color: #ffd089;
+      border: 1px solid rgba(255,191,58,0.3);
+      border-radius: 999px; padding: 3px 10px;
+      font-size: 12px; font-family: inherit; cursor: pointer;
+    }
+    .tag-suggestion:hover { background: rgba(255,191,58,0.22); }
+    .tag-suggestion.is-active { background: rgba(255,191,58,0.3); border-color: #ffbf3a; color: #fff; }
+    .tag-suggestions-empty { font-size: 12px; color: rgba(255,255,255,0.35); font-style: italic; padding: 4px 0; }
+    .tag-modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .tag-modal .actions .left { margin-right: auto; }
+    .tx-tbl td.col-acct { white-space: nowrap; }
+    .acct-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.03em; }
+    .acct-pill-bank { background: rgba(109,219,143,0.15); color: #8aeaa8; }
+    .acct-pill-card { background: rgba(255,156,128,0.18); color: #ffb09b; }
+    .tx-scroll { max-height: 560px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }
+
+    /* Sync toast (bottom-right). Stays for 4s on success, sticky on partial/error
+       until dismissed via the × button. */
+    .acct-toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      min-width: 280px; max-width: 420px;
+      background: rgba(20,22,28,0.95); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px; padding: 12px 16px;
+      color: #fff; font-size: 13px; line-height: 1.4;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      transform: translateY(8px); opacity: 0; pointer-events: none;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+    .acct-toast.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .acct-toast.kind-ok      { border-color: #6ddb8f; }
+    .acct-toast.kind-partial { border-color: #ffbf3a; }
+    .acct-toast.kind-error   { border-color: #ff7b6b; }
+    .acct-toast .toast-title { font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .acct-toast .toast-close { margin-left: auto; cursor: pointer; opacity: 0.6; background: none; border: 0; color: inherit; font-size: 16px; padding: 0 4px; }
+    .acct-toast .toast-close:hover { opacity: 1; }
+    .acct-toast ul { margin: 6px 0 0 0; padding-left: 18px; }
+
+    /* Inline sync warning banner (above hero cards on partial/error) */
+    .sync-warning {
+      margin: 0 0 14px 0; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px;
+      background: rgba(255,191,58,0.10); border: 1px solid rgba(255,191,58,0.35);
+      color: #ffd089; display: flex; gap: 12px; align-items: flex-start;
+    }
+    .sync-warning.kind-error { background: rgba(255,123,107,0.10); border-color: rgba(255,123,107,0.45); color: #ffb1a4; }
+    .sync-warning ul { margin: 4px 0 0; padding-left: 18px; }
+    .sync-warning .close { margin-left: auto; background: none; border: 0; color: inherit; cursor: pointer; opacity: 0.6; font-size: 14px; }
+    .sync-warning .close:hover { opacity: 1; }
+
+    .not-synced-empty {
+      padding: 24px; text-align: center; color: rgba(255,255,255,0.55);
+      border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px;
+    }
+    .not-synced-empty button { margin-top: 12px; }
+
+    .btn.primary { background: rgba(176,204,255,0.15); border-color: rgba(176,204,255,0.4); color: #d6e4ff; }
+    .btn.primary:hover { background: rgba(176,204,255,0.25); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Accounting</h2>
+      </div>
+
+      <!-- Date range filter -->
+      <div class="filter-bar">
+        <div class="quick-ranges" id="quick-ranges">
+          <button class="quick-range" data-preset="this-month">This month</button>
+          <button class="quick-range" data-preset="last-month">Last month</button>
+          <button class="quick-range" data-preset="ytd">YTD</button>
+          <button class="quick-range" data-preset="last-30">Last 30d</button>
+        </div>
+        <label>From<input type="date" id="filter-from"></label>
+        <label>To<input type="date" id="filter-to"></label>
+        <button class="btn" id="btn-apply">Apply</button>
+        <button class="btn ghost" id="btn-refresh" title="Re-render from local ledger (no QuickBooks call)">Refresh</button>
+        <button class="btn primary" id="btn-sync" title="Pull newly posted transactions from QuickBooks into the local ledger">Sync with QuickBooks</button>
+        <span class="muted" id="sync-indicator" style="margin-left:auto; font-size:12px;">Never synced</span>
+      </div>
+
+      <div id="summary-error"></div>
+      <div id="sync-warning-slot"></div>
+
+      <!-- Headline numbers -->
+      <div class="hero-row">
+        <div class="hero-card hero-income">
+          <div class="hero-label">Income</div>
+          <div class="hero-value" id="hero-income">—</div>
+          <div class="hero-sub" id="hero-income-sub">post-platform-fees revenue from analytics</div>
+        </div>
+        <div class="hero-card hero-expense">
+          <div class="hero-label">Expenses</div>
+          <div class="hero-value" id="hero-expenses">—</div>
+          <div class="hero-sub" id="hero-expenses-sub">QuickBooks COGS + operating expenses</div>
+        </div>
+        <div class="hero-card hero-draws">
+          <div class="hero-label">Owner Draws</div>
+          <div class="hero-value" id="hero-draws">—</div>
+          <div class="hero-sub" id="hero-draws-sub">net money owner drew out of the business</div>
+        </div>
+        <div class="hero-card hero-net">
+          <div class="hero-label">Net</div>
+          <div class="hero-value" id="hero-net">—</div>
+          <div class="hero-sub" id="hero-net-sub">income − expenses + owner draws</div>
+        </div>
+      </div>
+
+      <!-- Income + Expenses side-by-side -->
+      <div class="pies-row">
+        <div class="panel">
+          <h3>Income by platform</h3>
+          <div id="income-content"><div class="empty">Loading…</div></div>
+        </div>
+        <div class="panel">
+          <h3>Expenses by category</h3>
+          <div id="expenses-content"><div class="empty">Loading…</div></div>
+        </div>
+      </div>
+
+      <!-- Account transaction explorer -->
+      <div class="panel">
+        <h3>Transactions <span class="muted" id="tx-period"></span></h3>
+        <div class="acct-tabs" id="acct-tabs"><div class="empty" style="width:100%;">Loading accounts…</div></div>
+        <div id="tx-content"><div class="empty">Pick an account above.</div></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Sync toast (filled in by accounting.js) -->
+  <div class="acct-toast" id="acct-toast" role="status" aria-live="polite"></div>
+
+  <!-- Reconnect modal -->
+  <div class="reconnect-overlay" id="reconnect-overlay">
+    <div class="reconnect-modal">
+      <h2>Reconnect QuickBooks</h2>
+      <div class="muted">Refresh tokens expire ~every 100 days. Click below to authorize — Pipedream redirects the OAuth code back here automatically.</div>
+      <div id="rc-stage-start">
+        <button class="btn" id="rc-open" style="margin:14px 0 0; width: 100%;">Open Intuit authorize page</button>
+      </div>
+      <div id="rc-stage-waiting" style="display:none; margin-top:14px;">
+        <div style="display:flex;align-items:center;gap:10px;color:rgba(255,255,255,0.75);font-size:13px;">
+          <div class="spinner" aria-hidden="true"></div>
+          <span>Waiting for QuickBooks authorization in the other tab…</span>
+        </div>
+        <div class="muted" style="margin-top:10px;font-size:11px;">Approve the connection on Intuit's page. This dialog closes automatically when it completes.</div>
+      </div>
+      <div class="err" id="rc-err"></div>
+      <div class="actions">
+        <button class="btn ghost" id="rc-cancel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tag picker modal -->
+  <div class="tag-overlay" id="tag-overlay">
+    <div class="tag-modal">
+      <h2>Tag transaction</h2>
+      <div class="tag-context" id="tag-context"></div>
+      <label>Pick an existing tag</label>
+      <div class="tag-suggestions" id="tag-suggestions"></div>
+      <label>Or type a new tag</label>
+      <input type="text" id="tag-input" placeholder="e.g. shipping labels, packaging" autocomplete="off">
+      <div class="actions">
+        <button class="btn ghost left" id="tag-clear" hidden>Clear tag</button>
+        <button class="btn ghost" id="tag-cancel">Cancel</button>
+        <button class="btn" id="tag-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/accounting.js"></script>
+</body>
+</html>

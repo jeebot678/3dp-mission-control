@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container orders-page">
+      <!-- Action Bar -->
+      <div class="action-bar">
+        <h2 class="page-title">Orders</h2>
+        <div class="action-buttons">
+          <div class="sort-dropdown">
+            <label for="sort-orders">Sort:</label>
+            <select id="sort-orders">
+              <option value="ship-date">Ship Date</option>
+              <option value="alpha">A → Z</option>
+              <option value="alpha-desc">Z → A</option>
+            </select>
+          </div>
+          <button id="sync-orders" class="btn">🔄 Sync Orders</button>
+        </div>
+      </div>
+
+      <!-- Order Status Sub-Tabs -->
+      <div class="order-status-tabs">
+        <button class="status-tab active" data-status="new">
+          <span class="status-tab-label">New Orders</span>
+        </button>
+        <button class="status-tab" data-status="in-progress">
+          <span class="status-tab-label">In Progress</span>
+        </button>
+        <button class="status-tab" data-status="printed">
+          <span class="status-tab-label">Printed</span>
+        </button>
+        <button class="status-tab" data-status="shipped">
+          <span class="status-tab-label">Shipped</span>
+        </button>
+        <button class="status-tab" data-status="cancelled">
+          <span class="status-tab-label">Cancelled / Refunded</span>
+        </button>
+      </div>
+
+      <!-- Stats Panel (New Orders tab only) -->
+      <div class="orders-stats-panel" id="orders-stats-panel" style="display: none;">
+        <div class="stats-card stats-totals">
+          <div class="stats-totals-row">
+            <div class="stats-totals-block">
+              <div class="stats-totals-value" id="stats-total-orders">0</div>
+              <div class="stats-totals-label">Orders</div>
+            </div>
+            <div class="stats-totals-block">
+              <div class="stats-totals-value" id="stats-total-items">0</div>
+              <div class="stats-totals-label">Items</div>
+            </div>
+            <div class="stats-totals-block">
+              <div class="stats-totals-value" id="stats-total-today">0</div>
+              <div class="stats-totals-label">Today</div>
+            </div>
+          </div>
+        </div>
+        <div class="stats-card stats-chart">
+          <div class="stats-chart-title">Days left to ship</div>
+          <div class="stats-bars" id="stats-days-bars"></div>
+        </div>
+        <div class="stats-card stats-chart">
+          <div class="stats-chart-title">Filament colors needed</div>
+          <div class="stats-bubbles" id="stats-colors-bubbles"></div>
+        </div>
+      </div>
+
+      <!-- Bulk Actions Bar - New Orders -->
+      <div class="bulk-actions" id="bulk-actions-new" style="display: none;">
+        <div class="bulk-left">
+          <label class="checkbox-label">
+            <input type="checkbox" id="select-all-orders">
+            <span>Select All</span>
+          </label>
+          <span class="bulk-count"><span id="selected-count">0</span> selected</span>
+        </div>
+        <div class="bulk-right">
+          <button id="bulk-print-slips-new" class="btn btn-secondary" disabled>🧾 Print Packing Slips</button>
+          <button id="bulk-send-to-printer" class="btn btn-primary" disabled>🖨️ Send to Printer</button>
+        </div>
+      </div>
+
+      <!-- Bulk Actions Bar - In Progress Orders -->
+      <div class="bulk-actions" id="bulk-actions-in-progress" style="display: none;">
+        <div class="bulk-left">
+          <label class="checkbox-label">
+            <input type="checkbox" id="select-all-in-progress">
+            <span>Select All</span>
+          </label>
+          <span class="bulk-count"><span id="selected-count-in-progress">0</span> selected</span>
+        </div>
+        <div class="bulk-right">
+          <button id="bulk-return-to-new" class="btn btn-secondary" disabled>↩ Return to New</button>
+          <button id="bulk-print-slips" class="btn btn-secondary" disabled>🧾 Print Packing Slips</button>
+          <button id="bulk-mark-printed" class="btn btn-primary" disabled>✓ Mark Printed</button>
+        </div>
+      </div>
+
+      <!-- Bulk Actions Bar - Shipped Orders -->
+      <div class="bulk-actions" id="bulk-actions-shipped" style="display: none;">
+        <div class="bulk-left">
+          <label class="checkbox-label">
+            <input type="checkbox" id="select-all-shipped">
+            <span>Select All</span>
+          </label>
+          <span class="bulk-count"><span id="selected-count-shipped">0</span> selected</span>
+        </div>
+        <div class="bulk-right">
+          <button id="bulk-reprint-slip-shipped" class="btn btn-secondary" disabled>🧾 Reprint Packing Slips</button>
+          <button id="bulk-reprint-labels" class="btn btn-primary" disabled>🏷️ Reprint Labels</button>
+        </div>
+      </div>
+
+      <!-- Bulk Actions Bar - Printed Orders -->
+      <div class="bulk-actions" id="bulk-actions-printed" style="display: none;">
+        <div class="bulk-left">
+          <label class="checkbox-label">
+            <input type="checkbox" id="select-all-printed">
+            <span>Select All</span>
+          </label>
+          <span class="bulk-count"><span id="selected-count-printed">0</span> selected</span>
+        </div>
+        <div class="bulk-right">
+          <button id="bulk-return-to-progress" class="btn btn-secondary" disabled>↩ Return to In Progress</button>
+          <button id="bulk-reprint-slip" class="btn btn-secondary" disabled>🧾 Reprint Packing Slip</button>
+          <button id="bulk-schedule-pickup" class="btn btn-secondary">📮 Schedule Pickup</button>
+          <button id="bulk-get-rates-printed" class="btn btn-primary" disabled>🚢 Get Rates</button>
+        </div>
+      </div>
+
+      <!-- Orders List -->
+      <div class="orders-list" id="orders-list">
+        <!-- Orders will be rendered here by JavaScript -->
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" id="orders-empty" style="display: none;">
+        <div class="empty-icon">📦</div>
+        <h3>No Open Orders</h3>
+        <p>All orders have been shipped or no orders found.</p>
+      </div>
+
+      <div class="last-sync" id="last-sync-info">
+        Last sync: Never
+      </div>
+    </div>
+  </main>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/app.js"></script>
+  <script src="/send-to-printer.js"></script>
+  <script>
+    // Initialize orders page
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof initOrdersPage === 'function') {
+        initOrdersPage();
+      }
+    });
+  </script>
+</body>
+</html>

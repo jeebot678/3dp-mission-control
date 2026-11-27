@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>STL Renderer</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; }
+    #stage {
+      /* Exactly the screenshot size — the batch renderer reads window.innerWidth/Height
+         to decide canvas dimensions. 512 is the final PNG size. */
+      width: 512px;
+      height: 512px;
+      background: transparent;
+    }
+    canvas { display: block; background: transparent; }
+    /* Status div lives OUTSIDE the stage so it never leaks into the canvas
+       screenshot. The batch renderer captures the canvas element directly,
+       so positioning status below the stage keeps it clear. */
+    #status {
+      position: absolute;
+      left: 8px; top: 520px;
+      font: 11px/1 ui-monospace, monospace;
+      color: #888;
+      pointer-events: none;
+    }
+  </style>
+  <!-- Relative paths so the page also works when Puppeteer loads it via
+       file:// (no HTTP server). Resolves to /vendor/three/* under HTTP. -->
+  <script src="./vendor/three/three.min.js"></script>
+  <script src="./vendor/three/STLLoader.js"></script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="status">idle</div>
+  <script>
+    // Public API: the batch renderer calls window.renderSTL(buffer) with an
+    // ArrayBuffer (pushed via page.evaluate) to render a single STL. When the
+    // frame is painted, we set window.renderReady = true — the caller polls
+    // that flag, then screenshots the canvas with omitBackground: true.
+    //
+    // Design notes:
+    //  - Canvas has alpha:true + renderer.setClearAlpha(0) so the screenshot
+    //    comes out with a transparent background.
+    //  - Camera is placed at a 3/4 isometric angle (looking slightly down and
+    //    to the side) so three faces of the mesh are visible — reads better
+    //    than a flat front view for irregular geometry.
+    //  - MeshPhysicalMaterial with low roughness and a touch of clearcoat
+    //    gives a PLA-like matte look under a key + fill + rim lighting setup.
+    //  - Mesh is auto-centered + scaled to fit within a unit sphere so every
+    //    part renders at the same on-screen size regardless of real-world scale.
+
+    const STAGE = document.getElementById('stage');
+    const STATUS = document.getElementById('status');
+    const W = STAGE.clientWidth;
+    const H = STAGE.clientHeight;
+
+    const scene = new THREE.Scene();
+
+    // STLs from 3D-printing ecosystems (Bambu / Prusa / OrcaSlicer) are Z-up.
+    // Three.js defaults to Y-up, so we re-orient the camera to treat Z as
+    // vertical. Position is a 3/4 isometric above-and-to-the-front shot —
+    // shows the top, front, and right side of any mesh in one frame.
+    const camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 100);
+    camera.up.set(0, 0, 1);
+    camera.position.set(2.3, -2.6, 2.0);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,          // transparent background
+      preserveDrawingBuffer: true,  // lets Puppeteer screenshot reliably
+    });
+    renderer.setPixelRatio(1);      // 1:1 CSS ↔ backing → clean 512×512 PNG
+    renderer.setSize(W, H);
+    renderer.setClearColor(0x000000, 0);  // fully transparent
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.physicallyCorrectLights = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    STAGE.appendChild(renderer.domElement);
+
+    // Lighting — set up for Z-up scenes: key light from above-front-right,
+    // fill from below-front-left, rim from behind-above. Intensities tuned
+    // so off-white PLA comes out cream with clear facet shading without
+    // blowing highlights.
+    const ambient = new THREE.HemisphereLight(0xffffff, 0x222233, 0.55);
+    scene.add(ambient);
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.8);
+    keyLight.position.set(4, -3, 5);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0x99bbff, 1.1);
+    fillLight.position.set(-3, -1.5, 2);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    rimLight.position.set(-1.5, 3, 4);
+    scene.add(rimLight);
+
+    // Single mesh reference so we can swap it on re-renders without leaking.
+    let currentMesh = null;
+
+    function clearMesh() {
+      if (!currentMesh) return;
+      scene.remove(currentMesh);
+      currentMesh.geometry?.dispose();
+      currentMesh.material?.dispose();
+      currentMesh = null;
+    }
+
+    function fitToUnitSphere(geometry) {
+      geometry.computeBoundingBox();
+      const bb = geometry.boundingBox;
+      const center = new THREE.Vector3();
+      bb.getCenter(center);
+      geometry.translate(-center.x, -center.y, -center.z);
+      geometry.computeBoundingSphere();
+      const r = geometry.boundingSphere.radius || 1;
+      const scale = 1 / r;
+      geometry.scale(scale, scale, scale);
+    }
+
+    function render() {
+      renderer.render(scene, camera);
+    }
+
+    window.renderReady = false;
+    window.renderError = null;
+
+    window.renderSTL = function (buffer) {
+      window.renderReady = false;
+      window.renderError = null;
+      STATUS.textContent = 'parsing…';
+      try {
+        clearMesh();
+        const loader = new THREE.STLLoader();
+        const geometry = loader.parse(buffer);
+        geometry.computeVertexNormals();
+        fitToUnitSphere(geometry);
+
+        // Soft warm off-white — reads as "printed prop" more than "CAD mesh"
+        // and plays well with the transparent PNG overlayed on the dark app bg.
+        const material = new THREE.MeshPhysicalMaterial({
+          color: 0xe4dcc9,
+          roughness: 0.55,
+          metalness: 0.05,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.7,
+          reflectivity: 0.4,
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        // Leave the mesh as-loaded — orientation comes from the camera being
+        // positioned for a Z-up 3/4 view. Manually rotating here would fight
+        // meshes whose designers already oriented them "bottom on build plate".
+        scene.add(mesh);
+        currentMesh = mesh;
+
+        render();
+        // Allow one rAF so the draw definitely lands in the backing buffer
+        // before the caller screenshots.
+        requestAnimationFrame(() => {
+          render();
+          window.renderReady = true;
+          STATUS.textContent = 'ready';
+        });
+      } catch (e) {
+        window.renderError = String(e && e.message || e);
+        STATUS.textContent = 'error: ' + window.renderError;
+        // Still set ready=true so the caller doesn't hang; it should check
+        // window.renderError to decide whether to save or skip.
+        window.renderReady = true;
+      }
+    };
+
+    // Debug mode: allow loading an STL via ?url= query param for manual inspection
+    // in a normal browser tab (outside the batch renderer). Not used in prod.
+    const urlParam = new URLSearchParams(location.search).get('url');
+    if (urlParam) {
+      STATUS.textContent = 'fetching ' + urlParam;
+      fetch(urlParam).then(r => r.arrayBuffer()).then(buf => window.renderSTL(buf))
+        .catch(e => { STATUS.textContent = 'fetch error: ' + e.message; });
+    }
+  </script>
+</body>
+</html>

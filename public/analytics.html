@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    /* Analytics-only styles. Dashboard's system carries the layout; these
+       add table/chart/card variants the rest of the app doesn't need. */
+    .ledger-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ledger-table th, .ledger-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    /* Sticky header needs a FULLY opaque background; var(--bg-card) can be
+       translucent in the base theme, which made scrolling rows bleed through.
+       z-index:3 keeps it above body rows AND the row-hover highlight. */
+    .ledger-table th { font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.5); position: sticky; top: 0; background: #141414; z-index: 3; box-shadow: 0 1px 0 rgba(255,255,255,0.1); }
+    .ledger-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .ledger-table .col-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pill-etsy { background: rgba(255,140,50,0.15); color: #ff9a4a; }
+    .pill-ebay { background: rgba(60,150,255,0.15); color: #5ab0ff; }
+    .pill-medusa { background: rgba(170,120,255,0.15); color: #c29bff; }
+    /* TikTok Shop — scaffolded; no live data yet. Accent echoes TikTok's
+       cyan/magenta wordmark without mimicking the logo. */
+    .pill-tiktok { background: rgba(0,230,210,0.15); color: #5fe5d0; }
+    .pill-shipped { background: rgba(80,200,120,0.15); color: #6ddb8f; }
+    .pill-pending { background: rgba(200,180,60,0.15); color: #d9c45a; }
+    .filter-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
+    .filter-bar label { font-size: 12px; color: rgba(255,255,255,0.6); display: flex; flex-direction: column; gap: 4px; }
+    .filter-bar input, .filter-bar select { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+    .quick-ranges { display: flex; gap: 6px; }
+    .quick-range { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 5px 10px; font-size: 12px; color: rgba(255,255,255,0.8); cursor: pointer; }
+    .quick-range:hover { background: rgba(255,255,255,0.08); }
+    .quick-range.is-active { background: rgba(122,168,255,0.15); border-color: #7aa8ff; color: #b0ccff; }
+
+    /* align-items:start keeps each panel at its natural height so a tall
+       neighbor (like By Platform with 4 stacked cards) can't stretch a
+       shorter neighbor (like Revenue per Day). */
+    .two-col { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+    .panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; transition: border-color 200ms ease, box-shadow 200ms ease; }
+    .panel h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.6); display: flex; align-items: center; justify-content: space-between; }
+    .panel h3 .hint { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; color: rgba(255,255,255,0.4); }
+
+    /* Generic "interactive panel" hover affordance — orange glow indicates
+       the panel does something on click. Applied to panels that are
+       expandable, drillable, etc. — opt in by adding .panel-interactive.
+       Inert until a panel actually opts in. */
+    .panel-interactive { cursor: pointer; }
+    .panel-interactive:hover {
+      border-color: rgba(255,154,74,0.5);
+      box-shadow: 0 0 0 1px rgba(255,154,74,0.2), 0 0 28px -2px rgba(255,154,74,0.25);
+    }
+
+    .chart { width: 100%; overflow-x: auto; }
+    .legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+
+    /* Compare overlay: each compare-capable chart renders two stacked
+       layers (current + prior period) inside the same container. Default
+       state shows current only; hovering the toggle in the panel header
+       cross-fades to the prior period. Both layers share the y-axis max
+       so the comparison reads honestly.
+       The .chart container needs an explicit height when housing absolute
+       layers since absolute children don't contribute to layout. We pin
+       it via .chart-compare per-panel below to avoid changing the
+       single-layer charts (hourly, ship-time) elsewhere. */
+    .chart-compare { position: relative; }
+    .chart-layer { position: absolute; inset: 0; transition: opacity 220ms ease; }
+    /* Both layers stay visible — the inactive one fades to 10% so it
+       reads as a faint backdrop. Pointer events stay on the active layer
+       only so the tooltip / crosshair tracks the period currently in
+       focus. */
+    .chart-layer-prior { opacity: 0.1; pointer-events: none; }
+    .chart-layer-current { opacity: 0.9; pointer-events: auto; }
+    .panel.compare-active .chart-layer-prior { opacity: 0.9; pointer-events: auto; }
+    .panel.compare-active .chart-layer-current { opacity: 0.1; pointer-events: none; }
+    /* When prior data isn't available (all-time view, or first window in
+       the dataset's history) we hide the toggle entirely. */
+    .panel.compare-disabled .compare-toggle { display: none; }
+
+    /* The hover affordance lives in the panel's hint area. Subtle dotted
+       border at rest, brighter on hover so the user notices it's
+       interactive. The text "vs prior" plus an arrow icon makes the
+       comparison direction unambiguous. */
+    .compare-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      letter-spacing: 0.02em;
+      color: rgba(255,255,255,0.55);
+      background: rgba(255,255,255,0.03);
+      border: 1px dashed rgba(255,255,255,0.2);
+      border-radius: 6px;
+      cursor: help;
+      user-select: none;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+    .compare-toggle:hover {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border-color: rgba(255,255,255,0.4);
+      border-style: solid;
+    }
+    /* "← prior" arrow flips when active so the visual cue matches the
+       state (we are NOW looking at the prior period). */
+    .compare-toggle::before {
+      content: "↶";
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0.6;
+    }
+    .panel.compare-active .compare-toggle::before { opacity: 1; }
+
+    /* Top headline ribbon — 8 cards across, breathable. flex-wrap kicks
+       in only on small viewports. */
+    .order-summary { justify-content: flex-start; gap: 12px 18px; flex-wrap: wrap; }
+    .order-summary .summary-stat { flex: 1 1 110px; min-width: 110px; }
+
+    /* In-panel ribbon variant — drops the outer chrome (panel supplies it)
+       and gives cards a slightly higher min-width since the host panel is
+       narrower than the page. Used for the Shipping / Fees / Overall
+       breakdown panels. */
+    .ribbon-row { display: flex; gap: 12px 24px; flex-wrap: wrap; padding-top: 4px; }
+    .ribbon-row .summary-stat { flex: 1 1 130px; min-width: 130px; }
+
+    /* Stats ribbon sitting between a chart panel's title and the chart. */
+    .stats-ribbon { padding: 6px 0 14px; }
+    /* The "vs prior" line under each stat — slightly smaller than the
+       page-level summary-delta, with a faint muted "from N" tail so the
+       arrow and the prior absolute number both fit on one line. */
+    .stats-ribbon .summary-delta { display: inline-flex; gap: 6px; align-items: baseline; }
+    .stats-ribbon .stats-prior { color: rgba(255,255,255,0.35); font-size: 10px; letter-spacing: 0.02em; }
+
+    /* Period-over-period delta. Sits under the label and shows magnitude
+       with an arrow; neutral muted color across all metrics so we don't
+       have to encode "is up good or bad" per card (cost metrics flip
+       meaning vs revenue metrics). The user reads polarity from context. */
+    .summary-delta {
+      font-size: 10px;
+      color: rgba(255,255,255,0.45);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      min-height: 14px;
+      letter-spacing: 0.02em;
+    }
+    .summary-delta.is-up { color: #8fdba6; }
+    .summary-delta.is-down { color: #e89696; }
+    .summary-delta.is-flat { color: rgba(255,255,255,0.4); }
+
+    /* Compact rows for the top-regions tables in the Domestic /
+       International shipping panels. */
+    .ship-geo-table th, .ship-geo-table td { padding: 6px 10px; font-size: 12px; }
+    .ship-geo-table tbody tr:last-child td { border-bottom: none; }
+    .ship-geo-table .empty-row td { color: rgba(255,255,255,0.4); text-align: center; padding: 18px 10px; font-style: italic; }
+
+    /* One card per platform, full row. The panel stretches to the page
+       width so each of the four cards gets ~25% — collapses to 2 columns
+       on narrow viewports so cards don't get squeezed unreadable. */
+    .platform-breakdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 900px) { .platform-breakdown { grid-template-columns: 1fr 1fr; } }
+    .platform-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; }
+    .platform-card h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.6); }
+    .platform-card .row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+    .platform-card .row span:last-child { font-variant-numeric: tabular-nums; }
+    /* Period-over-period delta badge sitting LEFT of each metric value
+       inside a platform card. Compact tabular numerals so columns line up,
+       with green / red / muted-gray colors keyed off is-up / is-down /
+       is-flat (matching the page-level summary deltas). */
+    .platform-card .row-delta { font-size: 11px; margin-right: 8px; font-variant-numeric: tabular-nums; }
+    .platform-card .row-delta.is-up { color: #8fdba6; }
+    .platform-card .row-delta.is-down { color: #e89696; }
+    .platform-card .row-delta.is-flat { color: rgba(255,255,255,0.4); }
+    .muted { color: rgba(255,255,255,0.4); }
+    .scroll-y { max-height: 440px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }
+
+    /* Instant custom tooltip for chart hover — replaces the browser-delayed
+       <title> element. pointer-events:none lets the mouse keep selecting
+       the bar/SVG underneath. */
+    .chart-tooltip {
+      position: absolute;
+      background: rgba(20,20,20,0.96);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #fff;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+      line-height: 1.4;
+    }
+    .chart-tooltip .tip-day { font-weight: 600; opacity: 0.75; margin-bottom: 2px; font-size: 11px; }
+    .chart-crosshair {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 1px;
+      background: rgba(255,255,255,0.35);
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    /* Sortable table headers — click to sort, click again to flip direction. */
+    .ledger-table th.sortable { cursor: pointer; user-select: none; }
+    .ledger-table th.sortable:hover { color: rgba(255,255,255,0.85); }
+    .ledger-table th.sortable.is-sorted { color: #b0ccff; }
+    .ledger-table th .sort-arrow { font-size: 9px; margin-left: 4px; opacity: 0.5; font-variant-numeric: tabular-nums; }
+    .ledger-table th.is-sorted .sort-arrow { opacity: 1; }
+
+    /* Per-unit breakdown bar on the Products table. Each row's bar fills
+       its cell; segments left-to-right are cost / shipping / fees, with
+       the empty space on the right reading as profit. Hidden segments
+       (zero width) collapse cleanly. The whole bar gets a tooltip with
+       the underlying $ values. */
+    .pbar {
+      position: relative;
+      width: 100%;
+      height: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+    }
+    .pbar-seg { height: 100%; }
+    /* Punchy, fully-saturated palette — these segments are tiny so the
+       muted versions read as a brown blur. The legend swatches reuse the
+       same classes so they always match. */
+    .pbar-cost   { background: #ff5e7a; }  /* coral red */
+    .pbar-ship   { background: #ffb347; }  /* warm amber */
+    .pbar-fees   { background: #b48aff; }  /* violet */
+    .pbar-profit { background: #5cdb95; }  /* mint */
+    /* Negative-margin row: the cost/ship/fees stack overflows the
+       subtotal. We clip total fill at 100% and tint the bar red so the
+       row reads as "losing money" at a glance. */
+    .pbar.is-loss { border-color: rgba(255,94,122,0.55); }
+    /* Per-row legend chip under the bar — small, monospace, only the
+       segments that have non-zero values. */
+    .pbar-legend { display: flex; gap: 10px; margin-top: 4px; font-size: 10px; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+    .pbar-legend-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+    .pbar-legend-pct { color: rgba(255,255,255,0.4); margin-left: 1px; }
+    .pbar-legend .muted-star { opacity: 0.5; margin-left: 2px; }
+
+    /* Color key in the panel header. Inherits .legend-swatch sizing from
+       the page-wide rule and reuses the .pbar-* segment colors so the
+       header key always matches the bars below. */
+    .pbar-key { display: flex; gap: 12px; align-items: center; font-size: 11px; }
+    .pbar-key > span { display: inline-flex; align-items: center; }
+
+    /* Listing-grouped row: leading thumbnail + variants count chip. The
+       chip sits next to the title so it's clear this row aggregates
+       multiple variants. */
+    .product-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .product-thumb { width: 36px; height: 36px; border-radius: 4px; background: rgba(255,255,255,0.06); object-fit: cover; flex: 0 0 36px; }
+    .product-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .product-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .product-sub { font-size: 11px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .variant-chip { display: inline-block; padding: 1px 6px; border-radius: 999px; background: rgba(122,168,255,0.12); color: #b0ccff; font-size: 10px; font-weight: 600; letter-spacing: 0.03em; margin-left: 6px; }
+
+    /* Customer Loyalty: small vertical color stripe in front of the
+       customer name, showing the platform they most frequently buy from.
+       Reuses the saturated hex values from the existing platform pills
+       (which use 15%-alpha backgrounds — too faint at this size). */
+    .cust-source-ribbon { display: inline-block; width: 4px; height: 14px; border-radius: 2px; margin-right: 8px; vertical-align: middle; flex-shrink: 0; }
+    .cust-source-etsy   { background: #ff9a4a; }
+    .cust-source-ebay   { background: #5ab0ff; }
+    .cust-source-medusa { background: #c29bff; }
+    .cust-source-tiktok { background: #5fe5d0; }
+    .cust-source-unknown { background: rgba(255,255,255,0.2); }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Analytics</h2>
+        <div class="action-buttons">
+          <button id="backfill-btn" class="btn" title="Fetch the last 3 shipped orders per platform">Backfill</button>
+          <button id="fill-costs-btn" class="btn" title="Scrape Pirateship for actual shipping costs on shipped orders with tracking">Fill Shipping Costs</button>
+          <button id="refresh-btn" class="btn">Refresh</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="quick-ranges" id="quick-ranges">
+          <button class="quick-range" data-days="7">7d</button>
+          <button class="quick-range is-active" data-days="30">30d</button>
+          <button class="quick-range" data-days="90">90d</button>
+          <button class="quick-range" data-days="365">1y</button>
+          <button class="quick-range" data-days="0">All</button>
+        </div>
+        <label>From<input type="date" id="filter-from"></label>
+        <label>To<input type="date" id="filter-to"></label>
+        <label>Platform
+          <select id="filter-platform">
+            <option value="">All</option>
+            <option value="etsy">Etsy</option>
+            <option value="ebay">eBay</option>
+            <option value="medusa">Medusa</option>
+            <option value="tiktok">TikTok Shop</option>
+          </select>
+        </label>
+        <span class="muted" style="font-size:12px;margin-left:8px;">Revenue counts every order placed in the window. The Orders table below is filtered to shipped only.</span>
+      </div>
+
+      <!-- Headline ribbon — the five numbers a business owner glances at
+           first: volume (orders, products), revenue (gross + per-order),
+           and bottom-line profit. -->
+      <div class="order-summary" id="analytics-summary">
+        <div class="summary-stat"><span class="summary-value" id="s-placed">—</span><span class="summary-label">Orders Placed</span><span class="summary-delta" id="d-placed"></span></div>
+        <div class="summary-stat" title="Total units across all line items in the window."><span class="summary-value" id="s-units">—</span><span class="summary-label">Products Sold</span><span class="summary-delta" id="d-units"></span></div>
+        <div class="summary-stat"><span class="summary-value" id="s-revenue">—</span><span class="summary-label">Revenue</span><span class="summary-delta" id="d-revenue"></span></div>
+        <div class="summary-stat" title="Avg Order Value = Revenue / Orders Placed"><span class="summary-value" id="s-aov">—</span><span class="summary-label">Avg Order Value</span><span class="summary-delta" id="d-aov"></span></div>
+        <div class="summary-stat" title="Profit = Revenue − COGS − Platform Fees − Shipping Out. Best-effort: missing components count as zero, so the figure can be overstated when data is partial."><span class="summary-value" id="s-net">—</span><span class="summary-label">Profit</span><span class="summary-delta" id="d-net"></span></div>
+      </div>
+
+      <!-- Orders per Day — full width. Previously shared a row with Ship
+           Time Distribution; pulled apart so both daily charts stack
+           symmetrically and neither panel is squeezed. -->
+      <div class="panel" id="panel-orders" style="margin-top: 16px;">
+        <h3>Orders per Day
+          <span class="hint" style="display:flex;gap:12px;align-items:center;">
+            <span><span class="legend-swatch" style="background:#5ab0ff;"></span>Placed</span>
+            <span><span class="legend-swatch" style="background:#6ddb8f;"></span>Shipped</span>
+            <span class="compare-toggle" title="Hover to view the previous equal-length period">vs prior</span>
+          </span>
+        </h3>
+        <div class="ribbon-row stats-ribbon" id="orders-stats"></div>
+        <div class="chart chart-compare" id="chart-orders"></div>
+      </div>
+
+      <!-- Revenue per Day — full width. -->
+      <div class="panel" id="panel-revenue" style="margin-top: 16px;">
+        <h3>Revenue per Day
+          <span class="hint" style="display:flex;gap:12px;align-items:center;">
+            <span><span class="legend-swatch" style="background:#c29bff;"></span>Order total</span>
+            <span class="compare-toggle" title="Hover to view the previous equal-length period">vs prior</span>
+          </span>
+        </h3>
+        <div class="ribbon-row stats-ribbon" id="revenue-stats"></div>
+        <div class="chart chart-compare" id="chart-revenue"></div>
+      </div>
+
+      <!-- Profit per Day — Revenue alongside Net Profit (Revenue − COGS −
+           Fees − Shipping Out). Bar height for profit is best-effort: days
+           with partial cost data overstate it, so the panel header surfaces
+           the caveat and the tooltip shows the full breakdown. -->
+      <div class="panel" id="panel-profit" style="margin-top: 16px;">
+        <h3>Profit per Day
+          <span class="hint" style="display:flex;gap:12px;align-items:center;">
+            <span><span class="legend-swatch" style="background:#c29bff;"></span>Revenue</span>
+            <span><span class="legend-swatch" style="background:#6ddb8f;"></span>Profit</span>
+            <span class="muted" id="profit-coverage-hint" style="font-size:11px;"></span>
+            <span class="compare-toggle" title="Hover to view the previous equal-length period">vs prior</span>
+          </span>
+        </h3>
+        <div class="ribbon-row stats-ribbon" id="profit-stats"></div>
+        <div class="chart chart-compare" id="chart-profit"></div>
+      </div>
+
+      <!-- By Platform — full width, one card per platform in a single row
+           (Etsy / eBay / Medusa / TikTok). The render order in JS matches
+           the KNOWN_PLATFORMS list. -->
+      <div class="panel" style="margin-top: 16px;">
+        <h3>By Platform</h3>
+        <div class="platform-breakdown" id="platform-breakdown"></div>
+      </div>
+
+      <!-- Shipping — sits directly under By Platform. Two siblings each in
+           their own panel, side by side. -->
+      <div class="two-col" style="grid-template-columns: 1fr 1fr; align-items: stretch; margin-top: 16px;">
+        <div class="panel">
+          <h3>Domestic Shipping <span class="hint" id="ship-dom-orders">—</span></h3>
+          <div class="ribbon-row">
+            <div class="summary-stat"><span class="summary-value" id="s-ship-dom-rev">—</span><span class="summary-label">Shipping In</span></div>
+            <div class="summary-stat" title="Shipping In − Shipping Out. Positive = customer charges covered the label; negative = subsidizing freight."><span class="summary-value" id="s-ship-dom-cost">—</span><span class="summary-label">Shipping Out</span><span class="summary-delta" id="d-ship-dom-net"></span></div>
+          </div>
+          <div class="scroll-y" style="max-height:280px;margin-top:12px;">
+            <table class="ledger-table ship-geo-table">
+              <thead>
+                <tr>
+                  <th>State</th>
+                  <th class="col-num">Orders</th>
+                  <th class="col-num">In</th>
+                  <th class="col-num">Out</th>
+                </tr>
+              </thead>
+              <tbody id="ship-dom-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>International Shipping <span class="hint" id="ship-intl-orders">—</span></h3>
+          <div class="ribbon-row">
+            <div class="summary-stat"><span class="summary-value" id="s-ship-intl-rev">—</span><span class="summary-label">Shipping In</span></div>
+            <div class="summary-stat" title="Shipping In − Shipping Out. Positive = customer charges covered the label; negative = subsidizing freight."><span class="summary-value" id="s-ship-intl-cost">—</span><span class="summary-label">Shipping Out</span><span class="summary-delta" id="d-ship-intl-net"></span></div>
+          </div>
+          <div class="scroll-y" style="max-height:280px;margin-top:12px;">
+            <table class="ledger-table ship-geo-table">
+              <thead>
+                <tr>
+                  <th>Country</th>
+                  <th class="col-num">Orders</th>
+                  <th class="col-num">In</th>
+                  <th class="col-num">Out</th>
+                </tr>
+              </thead>
+              <tbody id="ship-intl-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ship Time Distribution + Order Placement by Hour, side by side. -->
+      <div class="two-col" style="grid-template-columns: 1fr 1fr; align-items: stretch; gap: 16px; margin-top: 16px;">
+        <div class="panel">
+          <h3>Ship Time Distribution</h3>
+          <div class="chart" id="chart-shiptime"></div>
+        </div>
+        <div class="panel">
+          <h3>Order Placement by Hour
+            <span class="hint" style="display:flex;gap:6px;align-items:center;">
+              <span class="legend-swatch" style="background:#5ab0ff;"></span>Orders
+            </span>
+          </h3>
+          <div class="chart" id="chart-hourly"></div>
+        </div>
+      </div>
+
+      <!-- Customer Loyalty — full width. Top ribbon surfaces the cohort
+           split + retention rates at a glance; the table below ranks the
+           top customers by orders / spend with sortable columns and
+           per-row platform ribbons. -->
+      <div class="panel" style="margin-top: 16px;">
+        <h3>Customer Loyalty
+          <span class="hint" id="customer-hint" data-default="All time · every shipped order across platforms">All time · every shipped order across platforms</span>
+        </h3>
+        <div class="ribbon-row" id="customer-ribbon" style="margin-bottom: 14px;"></div>
+        <div class="scroll-y" style="max-height:380px;">
+          <table class="ledger-table" id="top-customers-table">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th class="col-num sortable" data-sort="orders">Orders <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="spendCents">Spend <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="aovCents" title="Average order value = total spend ÷ order count.">AOV <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="lastDays" title="Days since this customer's most recent order.">Last seen <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="firstDays" title="How long this customer has been buying — days since their first-ever order.">Customer for <span class="sort-arrow"></span></th>
+              </tr>
+            </thead>
+            <tbody id="top-customers-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Products — one row per variant sold in the window, with a stacked
+           bar showing where each per-unit dollar of subtotal goes (cost,
+           shipping, platform fees, profit). Listings toggle stacks variants
+           that belong to the same Medusa listing into one row. -->
+      <div class="panel" style="margin-top: 16px;">
+        <h3>Products
+          <span class="hint" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;">
+              <input type="checkbox" id="products-group-listings" style="margin:0;cursor:pointer;">
+              Group by listing
+            </label>
+            <span class="pbar-key">
+              <span><span class="legend-swatch pbar-cost"></span>Cost</span>
+              <span><span class="legend-swatch pbar-ship"></span>Ship</span>
+              <span><span class="legend-swatch pbar-fees"></span>Fees</span>
+              <span><span class="legend-swatch pbar-profit"></span>Profit</span>
+            </span>
+            <span id="products-count-hint"></span>
+          </span>
+        </h3>
+        <div class="scroll-y" style="max-height:560px;">
+          <table class="ledger-table" id="products-table">
+            <thead>
+              <tr>
+                <th style="width:200px;">Product</th>
+                <th class="col-num sortable" data-sort="units">Units <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="orders">Orders <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="unitSubtotalCents" title="Revenue ÷ units sold in the window.">Sub / unit <span class="sort-arrow"></span></th>
+                <th class="col-num sortable" data-sort="marginPct" title="Profit ÷ subtotal per unit, %. Negative means cost+shipping+fees exceed the price.">Margin <span class="sort-arrow"></span></th>
+                <th style="min-width:320px;">Per-unit breakdown</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="last-sync" id="last-sync-info">Loading...</div>
+    </div>
+  </main>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/analytics.js"></script>
+</body>
+</html>

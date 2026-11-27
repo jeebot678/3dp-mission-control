@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Image Thumbnail Renderer</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; }
+    /* Same 512×512 stage as the STL renderer so the batch script can screenshot
+       the single canvas element and get a consistent-size PNG. Transparent
+       background — any padding around a non-square image shows through to the
+       app's real background when displayed in the hover tooltip. */
+    #stage {
+      width: 512px;
+      height: 512px;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stage img {
+      /* object-fit:contain keeps aspect ratio and never crops the decal; the
+         white stage bg fills any padding around a non-square image. */
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <!-- The canvas here is rendered off of an <img> element onto an OffscreenCanvas
+       so the batch renderer can do `canvas.screenshot()` the same way it does
+       for the STL renderer (page.$('canvas')). -->
+  <div id="stage">
+    <canvas id="thumb-canvas" width="512" height="512"></canvas>
+  </div>
+  <script>
+    // Public API — batch renderer sets window.imageBytes (Uint8Array) and the
+    // source content-type, then calls window.renderImage(). Sets
+    // window.renderReady = true when the canvas is painted.
+    //
+    // Why not just screenshot an <img> tag? Puppeteer's element.screenshot
+    // works great on canvas but is inconsistent on <img> sizing across
+    // device pixel ratios. Painting to a canvas gives us pixel-exact 512×512
+    // output regardless of deviceScaleFactor.
+
+    const canvas = document.getElementById('thumb-canvas');
+    // alpha:true so padding around a non-square image is transparent; the
+    // Puppeteer screenshot uses omitBackground so the output PNG carries the
+    // alpha channel end-to-end.
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    window.renderReady = false;
+    window.renderError = null;
+
+    function paintLetterbox(bitmap) {
+      // Transparent background — we clear rather than fill so source-image
+      // alpha (e.g. cutout decal PNGs) passes through into the output.
+      ctx.clearRect(0, 0, 512, 512);
+      // object-fit: contain math — scale to the longer edge, center.
+      const scale = Math.min(512 / bitmap.width, 512 / bitmap.height);
+      const w = bitmap.width * scale;
+      const h = bitmap.height * scale;
+      const x = (512 - w) / 2;
+      const y = (512 - h) / 2;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, x, y, w, h);
+    }
+
+    window.renderImage = async function (bytes, contentType) {
+      window.renderReady = false;
+      window.renderError = null;
+      try {
+        const blob = new Blob([bytes], { type: contentType || 'image/png' });
+        const bitmap = await createImageBitmap(blob);
+        paintLetterbox(bitmap);
+        // One rAF so the draw is definitely flushed before the caller
+        // screenshots — mirrors the STL renderer's belt-and-suspenders pattern.
+        requestAnimationFrame(() => { window.renderReady = true; });
+      } catch (e) {
+        window.renderError = String(e && e.message || e);
+        window.renderReady = true;
+      }
+    };
+  </script>
+</body>
+</html>

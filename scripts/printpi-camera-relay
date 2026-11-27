@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""
+printpi-camera-relay — single-source camera-frame consolidator for Bambu printers.
+
+Runs on PrintFarm (operator@192.0.2.10). Maintains one persistent TLS
+connection per configured printer to its :6000 camera port, decodes the
+continuous JPEG stream, and keeps the latest frame in memory. Exposes
+those frames to mission-control over plain HTTP so the Mac never needs
+to re-open TLS sessions to printer cameras itself.
+
+Why persistent: Bambu's camera port tolerates one TLS client at a time
+and frequently rejects rapid reconnects with "stream closed before
+frame" or silent timeouts. Holding the stream open from inside the
+printer subnet (where this Pi lives) eliminates both the contention
+and per-request handshake overhead — the camera just keeps producing
+frames into our socket and we cache the latest one.
+
+Config: /etc/printpi-camera-relay/printers.json
+  [
+    { "name": "PRINTER-1", "ip": "192.0.2.22", "access_code": "YOUR_PRINTER_ACCESS_CODE" },
+    ...
+  ]
+
+HTTP API (default :8078):
+  GET /snapshot/<name>   -> 200 image/jpeg + X-Frame-Age-Ms header
+                          | 503 application/json if no frame yet
+  GET /healthz           -> 200 application/json with per-printer status
+
+Env overrides:
+  CAMERA_RELAY_CONFIG    (default /etc/printpi-camera-relay/printers.json)
+  CAMERA_RELAY_HOST      (default 0.0.0.0)
+  CAMERA_RELAY_PORT      (default 8078)
+  CAMERA_RELAY_LOG       (default INFO)
+"""
+
+import json
+import logging
+import os
+import socket
+import ssl
+import struct
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+CONFIG_PATH = os.environ.get('CAMERA_RELAY_CONFIG', '/etc/printpi-camera-relay/printers.json')
+LISTEN_HOST = os.environ.get('CAMERA_RELAY_HOST', '0.0.0.0')
+LISTEN_PORT = int(os.environ.get('CAMERA_RELAY_PORT', '8078'))
+CAMERA_PORT = 6000
+RECONNECT_DELAY_S = 5
+RECONNECT_DELAY_MAX_S = 60
+FRAME_TIMEOUT_S = 30  # if no frame in this long, force-reconnect
+
+logging.basicConfig(
+    level=os.environ.get('CAMERA_RELAY_LOG', 'INFO').upper(),
+    format='%(asctime)s %(levelname)s %(message)s',
+)
+log = logging.getLogger('camera-relay')
+
+state_lock = threading.Lock()
+printer_state = {}  # name -> { jpeg, ts, connected, last_error }
+
+
+def make_auth_packet(access_code: str) -> bytes:
+    """Bambu camera handshake — matches lan-printer.js snapshotViaP1Stream:
+       magic(0x40 LE u32) | len(0x3000 LE u32) | 0 | 0 |
+       "bblp"\\0…(32 bytes) | access_code\\0…(32 bytes)
+    """
+    buf = bytearray(80)
+    struct.pack_into('<I', buf, 0, 0x40)
+    struct.pack_into('<I', buf, 4, 0x3000)
+    user = b'bblp'
+    buf[16:16 + len(user)] = user
+    code = access_code.encode('utf-8')
+    buf[48:48 + len(code)] = code
+    return bytes(buf)
+
+
+def stream_worker(printer):
+    """Per-printer thread: open TLS, auth, then read frames forever.
+       On any error, mark disconnected, back off, and reconnect.
+    """
+    name = printer['name']
+    ip = printer['ip']
+    auth = make_auth_packet(printer['access_code'])
+    backoff = RECONNECT_DELAY_S
+
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    while True:
+        sock = None
+        try:
+            log.info('%s: connecting %s:%d', name, ip, CAMERA_PORT)
+            raw = socket.create_connection((ip, CAMERA_PORT), timeout=10)
+            sock = ctx.wrap_socket(raw, server_hostname=ip)
+            sock.sendall(auth)
+            sock.settimeout(FRAME_TIMEOUT_S)
+
+            with state_lock:
+                s = printer_state.get(name, {})
+                s.update(connected=True, last_error=None)
+                printer_state[name] = s
+            backoff = RECONNECT_DELAY_S  # reset on successful connect
+
+            buf = b''
+            expected = None
+            while True:
+                # Frame layout: 16-byte header (first u32 LE = JPEG length) + JPEG
+                if expected is None:
+                    while len(buf) < 16:
+                        chunk = sock.recv(8192)
+                        if not chunk:
+                            raise RuntimeError('stream closed during header read')
+                        buf += chunk
+                    expected = struct.unpack_from('<I', buf, 0)[0]
+                    buf = buf[16:]
+                while len(buf) < expected:
+                    chunk = sock.recv(8192)
+                    if not chunk:
+                        raise RuntimeError('stream closed mid-frame')
+                    buf += chunk
+                jpeg = bytes(buf[:expected])
+                buf = buf[expected:]
+                expected = None
+                with state_lock:
+                    s = printer_state.get(name, {})
+                    s.update(jpeg=jpeg, ts=time.time(), connected=True, last_error=None)
+                    printer_state[name] = s
+        except Exception as e:
+            log.warning('%s: stream error: %s — reconnect in %ds', name, e, backoff)
+            with state_lock:
+                s = printer_state.get(name, {})
+                s.update(connected=False, last_error=str(e))
+                printer_state[name] = s
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+        time.sleep(backoff)
+        backoff = min(backoff * 2, RECONNECT_DELAY_MAX_S)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        log.debug('http %s', fmt % args)
+
+    def do_GET(self):
+        if self.path.startswith('/snapshot/'):
+            name = self.path[len('/snapshot/'):].split('?', 1)[0]
+            with state_lock:
+                entry = printer_state.get(name)
+                jpeg = entry.get('jpeg') if entry else None
+                ts = entry.get('ts') if entry else None
+                connected = bool(entry.get('connected')) if entry else False
+            if not jpeg:
+                self._json_error(503, f'no frame yet for {name}')
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/jpeg')
+            self.send_header('Content-Length', str(len(jpeg)))
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('X-Frame-Age-Ms', str(int((time.time() - ts) * 1000)))
+            self.send_header('X-Frame-Connected', '1' if connected else '0')
+            self.end_headers()
+            self.wfile.write(jpeg)
+            return
+        if self.path == '/healthz':
+            with state_lock:
+                payload = {
+                    name: {
+                        'connected': bool(s.get('connected')),
+                        'has_frame': bool(s.get('jpeg')),
+                        'frame_age_ms': int((time.time() - s['ts']) * 1000) if s.get('ts') else None,
+                        'last_error': s.get('last_error'),
+                    }
+                    for name, s in printer_state.items()
+                }
+            body = json.dumps(payload).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self._json_error(404, 'unknown path')
+
+    def _json_error(self, code, msg):
+        body = json.dumps({'error': msg}).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def main():
+    cfg_path = Path(CONFIG_PATH)
+    if not cfg_path.exists():
+        log.error('config not found: %s', cfg_path)
+        sys.exit(1)
+    try:
+        printers = json.loads(cfg_path.read_text())
+    except json.JSONDecodeError as e:
+        log.error('config %s is not valid JSON: %s', cfg_path, e)
+        sys.exit(1)
+    if not isinstance(printers, list) or not printers:
+        log.error('config must be a non-empty JSON array')
+        sys.exit(1)
+
+    for p in printers:
+        for k in ('name', 'ip', 'access_code'):
+            if not p.get(k):
+                log.error('printer entry missing %s: %r', k, p)
+                sys.exit(1)
+        with state_lock:
+            printer_state[p['name']] = {'connected': False}
+        t = threading.Thread(
+            target=stream_worker, args=(p,), daemon=True, name=f'cam-{p["name"]}'
+        )
+        t.start()
+
+    log.info(
+        'camera relay listening on %s:%d for %d printer(s)',
+        LISTEN_HOST, LISTEN_PORT, len(printers),
+    )
+    server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), Handler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        log.info('shutting down')
+
+
+if __name__ == '__main__':
+    main()

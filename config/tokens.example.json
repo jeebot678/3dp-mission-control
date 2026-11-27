@@ -1,0 +1,8 @@
+{
+  "etsy": {"clientId": "", "apiKey": "", "shopId": "", "accessToken": "", "refreshToken": "", "expiresAt": ""},
+  "ebay": {"clientId": "", "clientSecret": "", "accessToken": "", "refreshToken": "", "expiresAt": ""},
+  "medusa": {"baseUrl": "", "apiKey": "", "storefrontUrl": ""},
+  "quickbooks": {"clientId": "", "clientSecret": "", "redirectUri": "", "scopes": "com.intuit.quickbooks.accounting", "realmId": "", "accessToken": "", "refreshToken": "", "expiresAt": "", "environment": "sandbox"},
+  "tailscale": {"apiKey": "", "tailnet": ""},
+  "venmo": {"accessToken": "", "userId": "", "username": "", "fundingSourceId": ""}
+}

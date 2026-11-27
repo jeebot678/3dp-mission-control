@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>STEP Renderer</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; }
+    /* Stage size + positioning mirrors render-stl.html so the batch renderer
+       can screenshot the single canvas element and get a uniform 512×512. */
+    #stage { width: 512px; height: 512px; background: transparent; }
+    canvas { display: block; background: transparent; }
+    #status {
+      position: absolute; left: 8px; top: 520px;
+      font: 11px/1 ui-monospace, monospace; color: #888;
+      pointer-events: none;
+    }
+  </style>
+  <script src="./vendor/three/three.min.js"></script>
+  <script src="./vendor/occt/occt-import-js.js"></script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="status">loading wasm…</div>
+  <script>
+    // Public API (parallels render-stl.html):
+    //   await window.occtReady         — resolves once the WASM module is up
+    //   window.renderSTEP(arrayBuffer) — parse + render + flip window.renderReady
+    //   window.renderReady, window.renderError
+
+    const STAGE = document.getElementById('stage');
+    const STATUS = document.getElementById('status');
+    const W = STAGE.clientWidth;
+    const H = STAGE.clientHeight;
+
+    // --- Three.js scene (same camera + lighting as STL renderer so the
+    // McMaster thumbs feel visually consistent with the printed ones) ---
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, W / H, 0.01, 100);
+    camera.up.set(0, 0, 1);
+    camera.position.set(2.3, -2.6, 2.0);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true, alpha: true, preserveDrawingBuffer: true,
+    });
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H);
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.physicallyCorrectLights = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    STAGE.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x222233, 0.55));
+    const key = new THREE.DirectionalLight(0xfff1d6, 2.8); key.position.set(4, -3, 5); scene.add(key);
+    const fill = new THREE.DirectionalLight(0x99bbff, 1.1); fill.position.set(-3, -1.5, 2); scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(-1.5, 3, 4); scene.add(rim);
+
+    // --- Mesh bookkeeping ---
+    let currentGroup = null;
+
+    function disposeGroup(g) {
+      if (!g) return;
+      g.traverse(obj => {
+        if (obj.isMesh) {
+          obj.geometry?.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
+          else obj.material?.dispose?.();
+        }
+      });
+      scene.remove(g);
+    }
+
+    function fitGroupToUnitSphere(group) {
+      // Center + uniformly scale so the group's bounding sphere radius ≈ 1,
+      // matching the STL renderer's framing. We bake the transform into each
+      // geometry rather than using group.position/scale — Three.js composes
+      // world matrix as T × S, which means `group.position.sub(center)` plus
+      // `group.scale.multiplyScalar(1/r)` produces (v/r - center), NOT
+      // ((v - center)/r). Off-origin meshes (e.g. McMaster torsion springs
+      // whose CAD origin is far from the part centroid) ended up off-frame
+      // and rendered as a single flat color. Baking into geometry avoids it.
+      const box = new THREE.Box3().setFromObject(group);
+      const center = new THREE.Vector3(); box.getCenter(center);
+      const sphere = new THREE.Sphere();
+      box.getBoundingSphere(sphere);
+      const r = sphere.radius || 1;
+      // M = S × T so v' = M v = S (v − center) = (v − center) / r
+      const m = new THREE.Matrix4()
+        .makeScale(1 / r, 1 / r, 1 / r)
+        .multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
+      group.traverse(obj => {
+        if (obj.isMesh && obj.geometry) {
+          obj.geometry.applyMatrix4(m);
+          obj.geometry.computeBoundingBox();
+          obj.geometry.computeBoundingSphere();
+        }
+      });
+    }
+
+    function render() { renderer.render(scene, camera); }
+
+    // --- WASM init ---
+    // Boolean flags (not raw Promises) so Puppeteer waitForFunction can
+    // cheaply poll them — trying to evaluate() a Promise across CDP blows up
+    // with "Internal error" because the WASM module can't be serialized.
+    window.renderReady = false;
+    window.renderError = null;
+    window.occtLoaded = false;
+    window.occtInitError = null;
+    let occt = null;
+    (async () => {
+      try {
+        if (typeof occtimportjs !== 'function') throw new Error('Install the optional STEP renderer as described in README.md.');
+        occt = await occtimportjs({
+          locateFile: (p) => './vendor/occt/' + p,
+        });
+        window.occtLoaded = true;
+        STATUS.textContent = 'ready';
+      } catch (e) {
+        window.occtInitError = String(e && e.message || e);
+        window.occtLoaded = true;  // still flip the flag so callers unblock
+        STATUS.textContent = 'occt init failed: ' + window.occtInitError;
+      }
+    })();
+
+    window.renderSTEP = async function (buffer) {
+      window.renderReady = false;
+      window.renderError = null;
+      STATUS.textContent = 'parsing STEP…';
+      try {
+        if (!occt) throw new Error('occt not initialized: ' + (window.occtInitError || 'still loading'));
+        const u8 = new Uint8Array(buffer);
+        const result = occt.ReadStepFile(u8, null);
+        if (!result.success) throw new Error('occt ReadStepFile failed');
+        if (!result.meshes || result.meshes.length === 0) throw new Error('STEP has no renderable meshes');
+
+        disposeGroup(currentGroup);
+        const group = new THREE.Group();
+
+        // Match the STL renderer's off-white PLA material — stated user goal:
+        // "render it in space, just like we rendered all the 3D print files".
+        // We could swap in a metal shader for McMaster-style hardware, but
+        // keeping the look consistent across all thumbnails reads better.
+        const material = new THREE.MeshPhysicalMaterial({
+          color: 0xe4dcc9,
+          roughness: 0.55,
+          metalness: 0.05,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.7,
+          reflectivity: 0.4,
+          // occt-import-js sometimes returns meshes with inverted winding vs
+          // Three.js's default front-face convention — especially on thin
+          // sweep solids like springs. DoubleSide is the simplest robust fix;
+          // perf cost is negligible at our render count.
+          side: THREE.DoubleSide,
+        });
+
+        for (const m of result.meshes) {
+          const geo = new THREE.BufferGeometry();
+          const posArr = m.attributes?.position?.array;
+          if (!posArr) continue;
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+          if (m.attributes.normal?.array) {
+            geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.attributes.normal.array, 3));
+          }
+          if (m.index?.array) {
+            const idx = m.index.array;
+            geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+          }
+          if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, material);
+          group.add(mesh);
+        }
+
+        if (group.children.length === 0) throw new Error('no valid meshes after parsing');
+        scene.add(group);
+        fitGroupToUnitSphere(group);
+        currentGroup = group;
+
+        // Debug bookkeeping — the batch renderer can read this back to verify
+        // that obviously-broken renders (blank frame, huge scale) have a
+        // visible root cause (e.g. the STEP parsed into garbage meshes).
+        const bbox = new THREE.Box3().setFromObject(group);
+        window.renderDebug = {
+          meshCount: group.children.length,
+          bbox: {
+            min: bbox.min.toArray().map(v => +v.toFixed(4)),
+            max: bbox.max.toArray().map(v => +v.toFixed(4)),
+          },
+          vertexCount: group.children.reduce((s, m) => s + (m.geometry?.attributes?.position?.count || 0), 0),
+        };
+
+        render();
+        requestAnimationFrame(() => {
+          render();
+          window.renderReady = true;
+          STATUS.textContent = 'ready';
+        });
+      } catch (e) {
+        window.renderError = String(e && e.message || e);
+        STATUS.textContent = 'error: ' + window.renderError;
+        window.renderReady = true;
+      }
+    };
+  </script>
+</body>
+</html>

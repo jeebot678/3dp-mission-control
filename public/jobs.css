@@ -1,0 +1,892 @@
+/* Jobs page — design-brief listings.
+   Card grid mirrors the orders/inventory pattern; modals use the project's
+   dark-overlay treatment. */
+
+.jobs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 8px;
+}
+
+.job-card {
+    background:
+        linear-gradient(120deg, var(--iridescent-2) 0%, transparent 40%),
+        linear-gradient(240deg, var(--iridescent-4) 0%, transparent 40%),
+        var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.15s ease;
+    display: flex;
+    flex-direction: column;
+}
+.job-card:hover {
+    border-color: rgba(255, 255, 255, 0.22);
+}
+.job-card.is-claimed {
+    opacity: 0.65;
+}
+.job-card.is-mine {
+    opacity: 1;
+    border-color: rgba(122, 200, 122, 0.45);
+}
+
+.job-card-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.job-card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.job-card-thumb-placeholder {
+    font-size: 32px;
+    color: rgba(255, 255, 255, 0.18);
+}
+
+.job-card-body {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+}
+.job-card-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.job-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin: 0;
+    line-height: 1.3;
+}
+.job-card-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.job-card-desc {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 1.45;
+    flex: 1;
+}
+.job-card-sources {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
+    letter-spacing: 0.02em;
+}
+
+.job-tag {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    display: inline-block;
+}
+.job-tag.open {
+    background: rgba(120, 170, 255, 0.15);
+    color: #9bbcff;
+    border: 1px solid rgba(120, 170, 255, 0.4);
+}
+.job-tag.claimed {
+    background: rgba(180, 180, 180, 0.12);
+    color: #ccc;
+    border: 1px solid rgba(180, 180, 180, 0.3);
+}
+.job-tag.claimed-mine {
+    background: rgba(122, 200, 122, 0.18);
+    color: #b4e8b4;
+    border: 1px solid rgba(122, 200, 122, 0.5);
+}
+
+/* ---------- modal scaffolding ---------- */
+
+.job-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(2px);
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+.job-modal {
+    background: #1a1a1a;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 26px 28px 22px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    width: 100%;
+    max-width: 600px;
+    max-height: 88vh;
+    overflow-y: auto;
+    position: relative;
+}
+.job-modal-close {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+.job-modal-close:hover { color: #fff; }
+
+.job-detail-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    margin: -6px 0 14px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.3);
+}
+.job-detail-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.job-detail-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: #fff;
+    margin: 0 0 10px;
+    padding-right: 30px;
+}
+.job-detail-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.job-detail-desc {
+    font-size: 13.5px;
+    color: rgba(255, 255, 255, 0.78);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    margin-bottom: 16px;
+}
+.job-detail-desc a {
+    color: #9bbcff;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.job-detail-desc .muted {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.job-detail-sources {
+    margin: 0 0 18px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+}
+.job-detail-sources-label {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.5);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+}
+.job-detail-sources ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.job-detail-sources li {
+    font-size: 13px;
+}
+.job-detail-sources a {
+    color: #9bbcff;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    word-break: break-all;
+}
+
+.job-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* ---------- edit form ---------- */
+
+.job-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 12px;
+}
+.job-edit-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+}
+.job-edit-form label > span,
+.job-edit-thumb-label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.55);
+}
+.job-edit-form input[type="text"],
+.job-edit-form input[type="url"],
+.job-edit-form textarea {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #fff;
+    font-size: 13.5px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+.job-edit-form input[type="text"]:focus,
+.job-edit-form input[type="url"]:focus,
+.job-edit-form textarea:focus {
+    border-color: rgba(155, 188, 255, 0.6);
+}
+.job-edit-form textarea {
+    resize: vertical;
+    min-height: 110px;
+}
+
+#job-edit-title {
+    margin: 0;
+    font-size: 17px;
+    color: #fff;
+    padding-right: 30px;
+}
+
+/* ---------- thumbnail upload ---------- */
+
+.job-edit-thumb-row {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    grid-template-rows: auto auto;
+    gap: 6px 14px;
+    align-items: start;
+}
+.job-edit-thumb-label {
+    grid-column: 1 / -1;
+}
+.job-edit-thumb-preview-wrap {
+    width: 100px;
+    aspect-ratio: 16 / 10;
+    border: 1px dashed rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.job-edit-thumb-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.job-edit-thumb-placeholder {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.35);
+}
+.job-edit-thumb-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* ---------- sources list (dynamic) ---------- */
+
+.job-edit-sources {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#job-edit-sources-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.job-edit-source-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.job-edit-source-row input.source-url {
+    flex: 1;
+}
+.job-edit-source-remove {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: rgba(255, 255, 255, 0.55);
+    border-radius: 6px;
+    width: 28px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.job-edit-source-remove:hover {
+    color: #ff8a8a;
+    border-color: rgba(255, 100, 100, 0.4);
+    background: rgba(255, 100, 100, 0.1);
+}
+.job-edit-hint {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    margin: 0;
+    font-style: italic;
+}
+
+/* ---------- dimensions / price input rows ---------- */
+
+.job-edit-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+}
+.job-edit-row.job-edit-row-2 {
+    grid-template-columns: 1fr 1fr;
+}
+.job-edit-form input[type="number"] {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #fff;
+    font-size: 13.5px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+.job-edit-form input[type="number"]:focus {
+    border-color: rgba(155, 188, 255, 0.6);
+}
+
+/* ---------- star rating ---------- */
+
+.job-edit-stars-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.job-edit-stars,
+.job-star-row {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+}
+.job-star {
+    color: rgba(255, 255, 255, 0.18);
+    font-size: 18px;
+    line-height: 1;
+    user-select: none;
+    transition: color 0.12s ease, transform 0.12s ease;
+}
+.job-star.filled {
+    color: #ffd56a;
+    text-shadow: 0 0 6px rgba(255, 213, 106, 0.4);
+}
+.job-star.interactive {
+    cursor: pointer;
+}
+.job-star.interactive:hover {
+    color: #ffd56a;
+    transform: scale(1.1);
+}
+.job-star.interactive:focus {
+    outline: 1px dashed rgba(255, 213, 106, 0.6);
+    outline-offset: 2px;
+}
+.job-card-body .job-star-row {
+    margin-top: -2px;
+}
+.job-card-body .job-star {
+    font-size: 13px;
+}
+
+/* ---------- difficulty selector (edit form) ---------- */
+
+.job-edit-difficulty {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+.job-diff-seg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 5px;
+    user-select: none;
+    transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.job-diff-seg.filled {
+    color: #1a1a1f;
+    background: #9bbcff;
+    border-color: #9bbcff;
+}
+.job-diff-seg.interactive {
+    cursor: pointer;
+}
+.job-diff-seg.interactive:hover {
+    border-color: rgba(155, 188, 255, 0.6);
+    color: #fff;
+}
+.job-diff-seg.interactive:focus {
+    outline: 1px dashed rgba(155, 188, 255, 0.6);
+    outline-offset: 2px;
+}
+.job-diff-denom {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+    margin-left: 2px;
+}
+
+/* ---------- card rating row (popularity / difficulty) ---------- */
+
+.job-card-ratings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: end;
+}
+.job-card-rating {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.job-card-rating-right {
+    align-items: flex-end;
+    text-align: right;
+}
+.job-card-rating-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+}
+.job-difficulty-ratio {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+.job-difficulty-ratio .num {
+    font-size: 16px;
+    font-weight: 700;
+    color: #9bbcff;
+}
+.job-difficulty-ratio .denom {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ---------- attachments list ---------- */
+
+.job-edit-attachments {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#job-edit-attachments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+.job-edit-attach-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+}
+.job-edit-attach-row.pending {
+    border-color: rgba(155, 188, 255, 0.35);
+    background: rgba(155, 188, 255, 0.08);
+}
+.job-edit-attach-name {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.85);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.job-edit-attach-name em.muted {
+    font-style: italic;
+    color: #9bbcff;
+    font-size: 11px;
+}
+.job-edit-attach-size {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    font-variant-numeric: tabular-nums;
+}
+.job-edit-attach-empty {
+    font-size: 12px;
+    padding: 6px 10px;
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+}
+
+/* ---------- detail-modal stats strip ---------- */
+
+.job-detail-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+}
+.job-detail-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.job-detail-stats .muted {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.5);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.job-detail-stats strong {
+    font-size: 13.5px;
+    color: #fff;
+    font-weight: 600;
+}
+
+.job-detail-attachments {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.job-detail-attachments li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+}
+.job-detail-attachments .muted {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- edit-picker modal ---------- */
+
+.job-picker-modal {
+    max-width: 520px;
+}
+.job-picker-title {
+    margin: 0 0 12px;
+    font-size: 16px;
+    color: #fff;
+    padding-right: 30px;
+}
+.job-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.job-picker-row {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+    color: inherit;
+    font-family: inherit;
+}
+.job-picker-row:hover {
+    border-color: rgba(155, 188, 255, 0.35);
+    background: rgba(155, 188, 255, 0.06);
+}
+.job-picker-thumb {
+    width: 56px;
+    height: 36px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.job-picker-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.job-picker-thumb-placeholder {
+    font-size: 18px;
+    color: rgba(255, 255, 255, 0.25);
+}
+.job-picker-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.job-picker-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.job-picker-tags {
+    display: flex;
+    gap: 4px;
+}
+
+.btn-danger {
+    background: rgba(255, 90, 90, 0.18);
+    color: #ff9a9a;
+    border: 1px solid rgba(255, 90, 90, 0.4);
+    border-radius: 6px;
+    padding: 7px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+}
+.btn-danger:hover {
+    background: rgba(255, 90, 90, 0.28);
+    color: #ffb0b0;
+}
+
+/* Contract signing modal — appears in place of the immediate claim. The
+   modal is wider than the standard job modal so the legal text reads in
+   comfortable line lengths without horizontal cramping. */
+.contract-modal {
+    max-width: 720px;
+    padding: 28px 32px 22px;
+}
+.contract-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(122, 168, 255, 0.85);
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.contract-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    margin: 0 0 6px;
+    padding-right: 32px;
+}
+.contract-subtitle {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.55);
+    margin-bottom: 18px;
+    line-height: 1.5;
+}
+.contract-scroll {
+    max-height: 56vh;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    line-height: 1.6;
+    font-size: 13.5px;
+    color: rgba(255, 255, 255, 0.85);
+}
+.contract-scroll .contract-section {
+    margin-bottom: 22px;
+}
+.contract-scroll .contract-section:last-child { margin-bottom: 4px; }
+.contract-scroll .contract-section-h {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #b0ccff;
+    margin: 0 0 10px;
+}
+.contract-scroll .contract-section p {
+    margin: 0 0 10px;
+}
+.contract-scroll .contract-section p.indented {
+    padding-left: 22px;
+    color: rgba(255, 255, 255, 0.78);
+}
+.contract-scroll .contract-schedule-table {
+    margin: 8px 0 12px;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+}
+.contract-scroll .contract-schedule-table th,
+.contract-scroll .contract-schedule-table td {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.contract-scroll .contract-schedule-table th {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+}
+.contract-scroll .contract-schedule-table td.rate {
+    color: #6ddb8f;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.contract-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 4px;
+}
+.contract-footer-actions {
+    display: flex;
+    gap: 8px;
+}
+.contract-pdf-link {
+    color: rgba(122, 168, 255, 0.85);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+}
+.contract-pdf-link:hover { color: #d6e5ff; text-decoration: underline; }
+
+/* Inline signing block inside the contract modal. Stays locked (inputs
+   disabled, hint visible) until the contract body has been scrolled to the
+   bottom; jobs.js flips data-locked="false" to unlock. */
+.contract-sign-block {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 14px;
+    margin-bottom: 14px;
+    transition: opacity 0.18s ease;
+}
+.contract-sign-block[data-locked="true"] {
+    opacity: 0.55;
+}
+.contract-sign-hint {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 12px;
+    font-style: italic;
+}
+.contract-sign-block[data-locked="false"] .contract-sign-hint {
+    color: rgba(122, 168, 255, 0.85);
+    font-style: normal;
+}
+.signature-name-label {
+    display: block;
+    margin-bottom: 14px;
+}
+.signature-name-label > span {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.55);
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+.signature-name-label input {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #fff;
+    font-size: 16px;
+    font-family: inherit;
+    outline: none;
+}
+.signature-name-label input:focus {
+    border-color: rgba(122, 168, 255, 0.55);
+    background: rgba(255, 255, 255, 0.08);
+}
+.signature-ack {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+    cursor: pointer;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.85);
+    line-height: 1.5;
+}
+.signature-ack input {
+    margin-top: 2px;
+    cursor: pointer;
+}
+.signature-error {
+    background: rgba(255, 100, 100, 0.12);
+    border: 1px solid rgba(255, 100, 100, 0.35);
+    color: #ffb0b0;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    margin-bottom: 12px;
+}

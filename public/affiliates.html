@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Affiliates - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .aff-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .aff-stat {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .aff-stat .label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.5);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .aff-stat .value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .aff-stat .sub {
+      font-size: 11px;
+      color: rgba(255,255,255,0.45);
+      margin-top: 2px;
+    }
+
+    .aff-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .aff-search {
+      flex: 1;
+      min-width: 220px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: #fff;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .aff-search:focus { border-color: rgba(122,168,255,0.5); }
+    .aff-filter {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+    .aff-add {
+      background: #7aa8ff;
+      border: 1px solid #7aa8ff;
+      color: #08111f;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .aff-add:hover { filter: brightness(1.08); }
+
+    .aff-table-wrap {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .aff-table { width: 100%; border-collapse: collapse; }
+    .aff-table th, .aff-table td {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 12.5px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      vertical-align: top;
+    }
+    .aff-table th {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(255,255,255,0.5);
+      font-weight: 600;
+      background: rgba(255,255,255,0.02);
+      white-space: nowrap;
+    }
+    .aff-table tr:last-child td { border-bottom: none; }
+    .aff-table tr:hover td { background: rgba(255,255,255,0.025); }
+
+    .aff-name {
+      font-weight: 600;
+      color: #fff;
+    }
+    .aff-handle {
+      font-size: 11px;
+      color: rgba(255,255,255,0.5);
+      margin-top: 2px;
+    }
+    .aff-platform {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.85);
+    }
+    .aff-platform .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+    }
+    .aff-platform.instagram .dot { background: #e1306c; }
+    .aff-platform.tiktok    .dot { background: #25f4ee; }
+    .aff-platform.youtube   .dot { background: #ff4d4d; }
+    .aff-platform.twitter   .dot { background: #7aa8ff; }
+    .aff-platform.twitch    .dot { background: #b89cff; }
+
+    .aff-num { font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.85); }
+    .aff-dim { color: rgba(255,255,255,0.5); }
+
+    .aff-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .aff-pill.reached    { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+    .aff-pill.discussion { background: rgba(255,196,87,0.15); color: #ffc457; }
+    .aff-pill.active     { background: rgba(120,220,160,0.15); color: #78dca0; }
+    .aff-pill.declined   { background: rgba(255,138,138,0.13); color: #ff8a8a; }
+    .aff-pill.pending    { background: rgba(122,168,255,0.18); color: #7aa8ff; }
+
+    .aff-agreement { color: rgba(255,255,255,0.85); font-size: 12px; line-height: 1.4; }
+    .aff-agreement .none { color: rgba(255,255,255,0.4); font-style: italic; }
+
+    .aff-contact a {
+      color: #7aa8ff;
+      text-decoration: none;
+      font-size: 12px;
+    }
+    .aff-contact a:hover { text-decoration: underline; }
+
+    .aff-notes {
+      color: rgba(255,255,255,0.7);
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 280px;
+    }
+
+    .aff-actions {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .aff-actions button {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+      margin-left: 4px;
+    }
+    .aff-actions button:hover { background: rgba(255,255,255,0.12); }
+
+    .aff-empty {
+      text-align: center;
+      color: rgba(255,255,255,0.5);
+      font-size: 13px;
+      padding: 28px 12px;
+    }
+
+    @media (max-width: 1100px) {
+      .aff-summary { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Affiliates</h2>
+      </div>
+
+      <div class="aff-summary" id="aff-summary"></div>
+
+      <div class="aff-toolbar">
+        <input type="text" class="aff-search" id="aff-search" placeholder="Search by name, handle, or platform…">
+        <select class="aff-filter" id="aff-status-filter">
+          <option value="">All statuses</option>
+          <option value="reached">Reached out</option>
+          <option value="discussion">In discussion</option>
+          <option value="active">Active</option>
+          <option value="pending">Pending</option>
+          <option value="declined">Declined</option>
+        </select>
+        <select class="aff-filter" id="aff-platform-filter">
+          <option value="">All platforms</option>
+          <option value="instagram">Instagram</option>
+          <option value="tiktok">TikTok</option>
+          <option value="youtube">YouTube</option>
+          <option value="twitter">Twitter / X</option>
+          <option value="twitch">Twitch</option>
+        </select>
+        <button type="button" class="aff-add" id="aff-add">+ Add affiliate</button>
+      </div>
+
+      <div class="aff-table-wrap">
+        <table class="aff-table">
+          <thead>
+            <tr>
+              <th>Affiliate</th>
+              <th>Platform</th>
+              <th>Audience</th>
+              <th>Status</th>
+              <th>Agreement</th>
+              <th>Contact</th>
+              <th>Reached out</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="aff-tbody">
+            <tr><td colspan="9" class="aff-empty">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/auth-gate.js"></script>
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/affiliates.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Royalties - Mission Control</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .ry-hero {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 24px 28px;
+      margin-top: 16px;
+    }
+    .ry-eyebrow { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.4); margin-bottom: 8px; }
+    .ry-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .ry-sub { font-size: 13px; color: rgba(255,255,255,0.6); margin-bottom: 16px; }
+
+    .ry-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+    .ry-stat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; }
+    .ry-stat .label { font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+    .ry-stat .value { font-size: 22px; font-weight: 700; color: #6ddb8f; font-variant-numeric: tabular-nums; }
+    .ry-stat .value.muted-num { color: rgba(255,255,255,0.55); }
+
+    .ry-empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: rgba(255,255,255,0.5);
+      font-size: 14px;
+      background: rgba(255,255,255,0.02);
+      border: 1px dashed rgba(255,255,255,0.14);
+      border-radius: 10px;
+      margin-top: 16px;
+    }
+
+    .ry-credit-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(170,120,255,0.15); color: #c29bff; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .ry-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ry-table th, .ry-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .ry-table th { font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.5); position: sticky; top: 0; background: #141414; z-index: 3; }
+    .ry-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .ry-table .col-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pill-etsy { background: rgba(255,140,50,0.15); color: #ff9a4a; }
+    .pill-ebay { background: rgba(60,150,255,0.15); color: #5ab0ff; }
+    .pill-medusa { background: rgba(170,120,255,0.15); color: #c29bff; }
+    .pill-tiktok { background: rgba(0,230,210,0.15); color: #5fe5d0; }
+
+    .panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .panel h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.6); }
+    .scroll-y { max-height: 480px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }
+
+    .muted { color: rgba(255,255,255,0.4); font-size: 12px; }
+
+    /* Admin-specific — one full-width panel per author, click header to expand. */
+    .ry-admin-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .ry-author-panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden; }
+    .ry-author-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 18px;
+      padding: 14px 18px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .ry-author-header:hover { background: rgba(255,255,255,0.02); }
+    .ry-author-header .credit-name { font-size: 15px; font-weight: 700; }
+    .ry-author-header .credit-name a {
+      color: inherit;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(255,255,255,0.3);
+    }
+    .ry-author-header .credit-name a:hover { color: #b0ccff; border-bottom-color: #b0ccff; }
+    .ry-author-header .credit-name .no-owner { color: rgba(255,140,140,0.75); font-style: italic; font-weight: 500; font-size: 12px; margin-left: 6px; }
+
+    /* Deep-dive page — back link + hero + admin extras. */
+    .ry-back-link {
+      display: inline-block;
+      margin-top: 12px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      text-decoration: none;
+    }
+    .ry-back-link:hover { color: #b0ccff; }
+    .ry-stats.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .ry-author-header .col { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.45); }
+    .ry-author-header .col .num { display: block; margin-top: 3px; font-size: 16px; font-weight: 700; color: #fff; text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+    .ry-author-header .col .num.owed { color: #ff9a4a; }
+    .ry-author-header .chevron {
+      width: 18px; height: 18px;
+      color: rgba(255,255,255,0.5);
+      transition: transform 0.15s ease;
+    }
+    .ry-author-panel.expanded .ry-author-header .chevron { transform: rotate(90deg); }
+    .ry-author-body {
+      display: none;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      padding: 12px 14px 14px;
+    }
+    .ry-author-panel.expanded .ry-author-body { display: block; }
+    .ry-author-body .scroll-y { max-height: 560px; }
+    .ry-author-body .ry-empty { margin-top: 0; }
+
+    /* Show Contract button — per-product inline affordance. */
+    .ry-contract-btn {
+      background: rgba(122,168,255,0.12);
+      border: 1px solid rgba(122,168,255,0.35);
+      color: #b0ccff;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .ry-contract-btn:hover { background: rgba(122,168,255,0.22); color: #d6e5ff; }
+
+    /* Contract modal — product-specific policy details. */
+    .ry-contract-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6); backdrop-filter: blur(2px);
+      z-index: 600;
+      display: none; align-items: center; justify-content: center;
+    }
+    .ry-contract-dialog {
+      background: #1a1a1a;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 22px 24px 18px;
+      min-width: 380px;
+      max-width: 460px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .ry-contract-eyebrow { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 4px; }
+    .ry-contract-title { font-size: 17px; font-weight: 700; margin-bottom: 14px; }
+    .ry-contract-field { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
+    .ry-contract-field:last-child { border-bottom: none; }
+    .ry-contract-field .key { color: rgba(255,255,255,0.55); }
+    .ry-contract-field .val { color: #fff; font-weight: 600; }
+    .ry-contract-note {
+      font-size: 11px;
+      color: rgba(255,200,120,0.75);
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: rgba(255,200,120,0.05);
+      border-left: 2px solid rgba(255,200,120,0.4);
+      border-radius: 4px;
+      font-style: italic;
+      line-height: 1.45;
+    }
+    .ry-contract-close {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      border-radius: 6px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      margin-top: 14px;
+      float: right;
+    }
+    .ry-contract-close:hover { background: rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body>
+  <div id="app-shell"></div>
+  <script src="/shell.js"></script>
+  <main class="main">
+    <div class="unified-container">
+      <div class="action-bar">
+        <h2 class="page-title">Royalties</h2>
+      </div>
+
+      <!-- View swaps between admin + collab once /api/auth/me resolves. -->
+      <div id="royalties-view"></div>
+    </div>
+  </main>
+
+  <!-- Contract modal — shown when a collab clicks "Show Contract" on a product
+       row. Static markup, toggled from royalties.js. -->
+  <div class="ry-contract-overlay" id="contract-overlay">
+    <div class="ry-contract-dialog">
+      <div class="ry-contract-eyebrow">Contract</div>
+      <div class="ry-contract-title" id="contract-title"></div>
+      <div id="contract-body"></div>
+      <button type="button" class="ry-contract-close" id="contract-close">Close</button>
+      <div style="clear:both;"></div>
+    </div>
+  </div>
+
+  <script src="/ams-modal.js"></script>
+  <script src="/hms-codes.js"></script>
+  <script src="/printers.js"></script>
+  <script src="/royalties.js"></script>
+</body>
+</html>
